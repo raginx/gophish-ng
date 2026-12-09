@@ -7,6 +7,7 @@ import (
 
 	"github.com/raginx/gophish-ng/audit"
 	gophishcrypto "github.com/raginx/gophish-ng/crypto"
+	"github.com/raginx/gophish-ng/ldap"
 	log "github.com/raginx/gophish-ng/logger"
 )
 
@@ -50,6 +51,7 @@ type Config struct {
 	ContactAddress string        `json:"contact_address"`
 	Logging        *log.Config   `json:"logging"`
 	AuditLog       *audit.Config `json:"audit_log"`
+	LDAP           *ldap.Config  `json:"ldap"`
 	// SecretKey is a base64-encoded 32-byte key (e.g. from `openssl rand
 	// -base64 32`) used to encrypt secrets that need to be stored at rest,
 	// such as OAuth2 refresh tokens for IMAP email reporting
@@ -89,6 +91,9 @@ func LoadConfig(filepath string) (*Config, error) {
 	}
 	if config.AuditLog == nil {
 		config.AuditLog = &audit.Config{}
+	}
+	if config.LDAP == nil {
+		config.LDAP = &ldap.Config{}
 	}
 	// Choosing the migrations directory based on the database used.
 	// The old liamstask/goose recursively walked this path looking for

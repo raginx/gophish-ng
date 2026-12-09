@@ -46,10 +46,13 @@ const (
 
 // Failure reasons (optional, for login_failure and similar).
 const (
-	ReasonUnknownUser     = "unknown_user"
-	ReasonInvalidPassword = "invalid_password"
-	ReasonAccountLocked   = "account_locked"
-	ReasonForcedReset     = "forced_reset"
+	ReasonUnknownUser            = "unknown_user"
+	ReasonInvalidPassword        = "invalid_password"
+	ReasonAccountLocked          = "account_locked"
+	ReasonForcedReset            = "forced_reset"
+	ReasonLDAPInvalidCredentials = "ldap_invalid_credentials"
+	ReasonLDAPError              = "ldap_error"
+	ReasonNoLocalAccount         = "no_local_account"
 )
 
 // Actor is who performed the action. ID is omitted when unknown (e.g. a login

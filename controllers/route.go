@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/tls"
+	"errors"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 	"github.com/raginx/gophish-ng/config"
 	ctx "github.com/raginx/gophish-ng/context"
 	"github.com/raginx/gophish-ng/controllers/api"
+	"github.com/raginx/gophish-ng/ldap"
 	log "github.com/raginx/gophish-ng/logger"
 	mid "github.com/raginx/gophish-ng/middleware"
 	"github.com/raginx/gophish-ng/middleware/ratelimit"
@@ -33,6 +35,14 @@ import (
 // admin server
 type AdminServerOption func(*AdminServer)
 
+// LDAPAuthenticator verifies credentials against an external directory and
+// returns the canonical username to match a local account against. It is
+// satisfied by *ldap.Authenticator; a nil authenticator means LDAP is off.
+type LDAPAuthenticator interface {
+	Enabled() bool
+	Authenticate(username, password string) (string, error)
+}
+
 // AdminServer is an HTTP server that implements the administrative Gophish
 // handlers, including the dashboard and REST API.
 type AdminServer struct {
@@ -40,6 +50,7 @@ type AdminServer struct {
 	worker  worker.Worker
 	config  config.AdminServer
 	limiter *ratelimit.PostLimiter
+	ldap    LDAPAuthenticator
 }
 
 var defaultTLSConfig = &tls.Config{
@@ -66,6 +77,14 @@ var defaultTLSConfig = &tls.Config{
 func WithWorker(w worker.Worker) AdminServerOption {
 	return func(as *AdminServer) {
 		as.worker = w
+	}
+}
+
+// WithLDAP is an option that sets the LDAP authenticator used by the login
+// handler. When unset (or disabled), only local password login is available.
+func WithLDAP(a LDAPAuthenticator) AdminServerOption {
+	return func(as *AdminServer) {
+		as.ldap = a
 	}
 }
 
@@ -474,49 +493,30 @@ func (as *AdminServer) Login(w http.ResponseWriter, r *http.Request) {
 			log.Error(err)
 		}
 	case "POST":
-		// Find the user with the provided username
 		username, password := r.FormValue("username"), r.FormValue("password")
-		u, err := models.GetUserByUsername(username)
-		if err != nil {
-			log.Error(err)
+		u, method, failReason, ok := as.authenticateLogin(username, password)
+		if !ok {
+			actor := &audit.Actor{Username: username}
+			if u.Id != 0 {
+				actor.ID = u.Id
+				actor.Username = u.Username
+			}
 			audit.Record(audit.Event{
 				Event:    audit.EventLoginFailure,
 				Outcome:  audit.OutcomeFailure,
-				Reason:   audit.ReasonUnknownUser,
-				Actor:    &audit.Actor{Username: username},
+				Reason:   failReason,
+				Actor:    actor,
 				SourceIP: audit.SourceIP(r),
 			})
-			as.handleInvalidLogin(w, r, "Invalid Username/Password")
-			return
-		}
-		// Validate the user's password
-		err = auth.ValidatePassword(password, u.Hash)
-		if err != nil {
-			log.Error(err)
-			audit.Record(audit.Event{
-				Event:    audit.EventLoginFailure,
-				Outcome:  audit.OutcomeFailure,
-				Reason:   audit.ReasonInvalidPassword,
-				Actor:    &audit.Actor{ID: u.Id, Username: u.Username},
-				SourceIP: audit.SourceIP(r),
-			})
-			as.handleInvalidLogin(w, r, "Invalid Username/Password")
-			return
-		}
-		if u.AccountLocked {
-			audit.Record(audit.Event{
-				Event:    audit.EventLoginFailure,
-				Outcome:  audit.OutcomeFailure,
-				Reason:   audit.ReasonAccountLocked,
-				Actor:    &audit.Actor{ID: u.Id, Username: u.Username},
-				SourceIP: audit.SourceIP(r),
-			})
-			as.handleInvalidLogin(w, r, "Account Locked")
+			message := "Invalid Username/Password"
+			if failReason == audit.ReasonAccountLocked {
+				message = "Account Locked"
+			}
+			as.handleInvalidLogin(w, r, message)
 			return
 		}
 		u.LastLogin = time.Now().UTC()
-		err = models.PutUser(&u)
-		if err != nil {
+		if err := models.PutUser(&u); err != nil {
 			log.Error(err)
 		}
 		// If we've logged in, save the session and redirect to the dashboard
@@ -524,14 +524,77 @@ func (as *AdminServer) Login(w http.ResponseWriter, r *http.Request) {
 		if err := session.Save(r, w); err != nil {
 			log.Error(err)
 		}
-		audit.Record(audit.Event{
+		successEvent := audit.Event{
 			Event:    audit.EventLoginSuccess,
 			Outcome:  audit.OutcomeSuccess,
 			Actor:    &audit.Actor{ID: u.Id, Username: u.Username},
 			SourceIP: audit.SourceIP(r),
-		})
+		}
+		if method == loginMethodLDAP {
+			successEvent.Details = map[string]any{"method": loginMethodLDAP}
+		}
+		audit.Record(successEvent)
 		as.nextOrIndex(w, r)
 	}
+}
+
+const (
+	loginMethodLocal = "local"
+	loginMethodLDAP  = "ldap"
+)
+
+// authenticateLogin resolves a login attempt. It tries the local password
+// first (so a local admin is always a break-glass path even when LDAP is up),
+// then falls back to LDAP when enabled. Because provisioning is
+// match-existing-only, an LDAP-authenticated user must already have a local
+// account. On failure it returns the audit reason to record; on success it
+// returns the resolved user and the method used.
+func (as *AdminServer) authenticateLogin(username, password string) (user models.User, method, failReason string, ok bool) {
+	u, localErr := models.GetUserByUsername(username)
+
+	// 1. Local password first (break-glass).
+	var localPwErr error
+	if localErr == nil {
+		localPwErr = auth.ValidatePassword(password, u.Hash)
+		if localPwErr == nil {
+			if u.AccountLocked {
+				return u, loginMethodLocal, audit.ReasonAccountLocked, false
+			}
+			return u, loginMethodLocal, "", true
+		}
+	}
+
+	// 2. LDAP, when enabled.
+	if as.ldap != nil && as.ldap.Enabled() {
+		canonical, err := as.ldap.Authenticate(username, password)
+		if err != nil {
+			if errors.Is(err, ldap.ErrInvalidCredentials) {
+				return models.User{}, loginMethodLDAP, audit.ReasonLDAPInvalidCredentials, false
+			}
+			// Operational problem (server down, misconfig): log it. The local
+			// break-glass path above is unaffected, so this never locks out a
+			// local admin.
+			log.Error(err)
+			return models.User{}, loginMethodLDAP, audit.ReasonLDAPError, false
+		}
+		// Match-existing-only: the local account must already exist.
+		lu, err := models.GetUserByUsername(canonical)
+		if err != nil {
+			return models.User{}, loginMethodLDAP, audit.ReasonNoLocalAccount, false
+		}
+		if lu.AccountLocked {
+			return lu, loginMethodLDAP, audit.ReasonAccountLocked, false
+		}
+		return lu, loginMethodLDAP, "", true
+	}
+
+	// 3. No local success and LDAP is off.
+	if localErr != nil {
+		log.Error(localErr)
+		return models.User{}, loginMethodLocal, audit.ReasonUnknownUser, false
+	}
+	log.Error(localPwErr)
+	return u, loginMethodLocal, audit.ReasonInvalidPassword, false
 }
 
 // Logout destroys the current user session

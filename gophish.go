@@ -39,6 +39,7 @@ import (
 	"github.com/raginx/gophish-ng/controllers"
 	"github.com/raginx/gophish-ng/dialer"
 	"github.com/raginx/gophish-ng/imap"
+	"github.com/raginx/gophish-ng/ldap"
 	log "github.com/raginx/gophish-ng/logger"
 	"github.com/raginx/gophish-ng/middleware"
 	"github.com/raginx/gophish-ng/models"
@@ -117,8 +118,14 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// Setup LDAP authentication (no-op unless enabled in config).
+	ldapAuth, err := ldap.NewAuthenticator(conf.LDAP)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	// Create our servers
-	adminOptions := []controllers.AdminServerOption{}
+	adminOptions := []controllers.AdminServerOption{controllers.WithLDAP(ldapAuth)}
 	if *disableMailer {
 		adminOptions = append(adminOptions, controllers.WithWorker(nil))
 	}
