@@ -117,7 +117,7 @@ func (a *Authenticator) Authenticate(username, password string) (string, error) 
 	if err != nil {
 		return "", fmt.Errorf("ldap: connect: %w", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	// Bind as the service account to perform the search.
 	if err := conn.Bind(a.cfg.BindDN, a.cfg.BindPassword); err != nil {
@@ -188,7 +188,7 @@ func (a *Authenticator) dial() (*goldap.Conn, error) {
 	conn.SetTimeout(a.timeout)
 	if a.startTLS {
 		if err := conn.StartTLS(tlsCfg); err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, err
 		}
 	}
