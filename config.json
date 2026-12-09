@@ -7,7 +7,7 @@
 		"trusted_origins": []
 	},
 	"phish_server": {
-		"listen_url": "0.0.0.0:80",
+		"listen_url": "0.0.0.0:8080",
 		"use_tls": false,
 		"cert_path": "example.crt",
 		"key_path": "example.key"
@@ -20,5 +20,9 @@
 	"logging": {
 		"filename": "",
 		"level": ""
+	},
+	"audit_log": {
+		"enabled": true,
+		"path": "audit.log"
 	}
 }
