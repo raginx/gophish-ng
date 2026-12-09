@@ -32,6 +32,9 @@ gophish-ng
 ROADMAP.md
 audit.log
 
+# Local throwaway test fixtures
+/testdata/
+
 # MkDocs build output
 /site
 
