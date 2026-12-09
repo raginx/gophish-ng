@@ -24,5 +24,18 @@
 	"audit_log": {
 		"enabled": true,
 		"path": "audit.log"
+	},
+	"ldap": {
+		"enabled": false,
+		"server_url": "ldaps://dc.example.com:636",
+		"start_tls": false,
+		"allow_insecure": false,
+		"skip_tls_verify": false,
+		"bind_dn": "cn=gophish,ou=service,dc=example,dc=com",
+		"bind_password": "",
+		"base_dn": "ou=users,dc=example,dc=com",
+		"user_filter": "(sAMAccountName=%s)",
+		"username_attribute": "sAMAccountName",
+		"timeout": 10
 	}
 }
