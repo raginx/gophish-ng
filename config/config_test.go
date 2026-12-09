@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/raginx/gophish-ng/audit"
+	"github.com/raginx/gophish-ng/ldap"
 	log "github.com/raginx/gophish-ng/logger"
 )
 
@@ -67,6 +68,7 @@ func TestLoadConfig(t *testing.T) {
 	expectedConfig.AdminConf.CSRFKey = ""
 	expectedConfig.Logging = &log.Config{}
 	expectedConfig.AuditLog = &audit.Config{}
+	expectedConfig.LDAP = &ldap.Config{}
 	if !reflect.DeepEqual(expectedConfig, conf) {
 		t.Fatalf("invalid config received. expected %#v got %#v", expectedConfig, conf)
 	}

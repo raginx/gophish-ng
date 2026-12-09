@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,7 +14,61 @@ import (
 
 	"github.com/PuerkitoBio/goquery"
 	"github.com/raginx/gophish-ng/audit"
+	"github.com/raginx/gophish-ng/ldap"
 )
+
+// fakeLDAP is a stub LDAPAuthenticator for exercising the login handler's
+// local-first / LDAP-fallback logic without a real directory.
+type fakeLDAP struct {
+	enabled   bool
+	canonical string
+	err       error
+}
+
+func (f fakeLDAP) Enabled() bool { return f.enabled }
+
+func (f fakeLDAP) Authenticate(_, _ string) (string, error) { return f.canonical, f.err }
+
+// withLDAPServer replaces the test context's admin server with one wired to the
+// given LDAP authenticator, sharing the same (package-global) database.
+func withLDAPServer(ctx *testContext, a LDAPAuthenticator) {
+	ctx.adminServer.Close()
+	ctx.adminServer = httptest.NewUnstartedServer(NewAdminServer(ctx.config.AdminConf, WithLDAP(a)).server.Handler)
+	ctx.adminServer.Config.Addr = ctx.config.AdminConf.ListenURL
+	ctx.adminServer.Start()
+}
+
+func TestLDAPLogin(t *testing.T) {
+	cases := []struct {
+		name               string
+		fake               fakeLDAP
+		username, password string
+		wantStatus         int
+	}{
+		// Local password wins even with LDAP up (break-glass); the LDAP stub
+		// would fail, so a 200 proves LDAP was never consulted.
+		{"local break-glass wins over ldap", fakeLDAP{enabled: true, err: ldap.ErrInvalidCredentials}, "admin", "gophish", http.StatusOK},
+		// Wrong local password falls through to LDAP, which maps to an
+		// existing local account.
+		{"ldap success with existing local user", fakeLDAP{enabled: true, canonical: "admin"}, "admin", "wrongpw", http.StatusOK},
+		// LDAP authenticates but there is no local account to match
+		// (match-existing-only) -> rejected.
+		{"ldap success but no local account", fakeLDAP{enabled: true, canonical: "ghost"}, "ghost", "whatever", http.StatusUnauthorized},
+		// LDAP rejects the credentials -> rejected.
+		{"ldap invalid credentials", fakeLDAP{enabled: true, err: ldap.ErrInvalidCredentials}, "someone", "bad", http.StatusUnauthorized},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := setupTest(t)
+			defer tearDown(t, ctx)
+			withLDAPServer(ctx, tc.fake)
+			resp := attemptLogin(t, ctx, nil, tc.username, tc.password, "")
+			if resp.StatusCode != tc.wantStatus {
+				t.Fatalf("login(%q): got status %d, want %d", tc.name, resp.StatusCode, tc.wantStatus)
+			}
+		})
+	}
+}
 
 func attemptLogin(t *testing.T, ctx *testContext, client *http.Client, username, password, optionalPath string) *http.Response {
 	resp, err := http.Get(fmt.Sprintf("%s/login", ctx.adminServer.URL))
