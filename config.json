@@ -37,5 +37,15 @@
 		"user_filter": "(sAMAccountName=%s)",
 		"username_attribute": "sAMAccountName",
 		"timeout": 10
+	},
+	"oidc": {
+		"enabled": false,
+		"issuer_url": "https://login.microsoftonline.com/<tenant-id>/v2.0",
+		"client_id": "",
+		"client_secret": "",
+		"redirect_url": "https://admin.example.com/auth/oidc/callback",
+		"scopes": ["openid", "profile"],
+		"username_claim": "preferred_username",
+		"button_label": "Login with SSO"
 	}
 }
