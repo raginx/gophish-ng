@@ -83,6 +83,7 @@ nav:
       - Template Reference: reference/template-reference.md
       - Audit Log: reference/audit-log.md
       - LDAP / AD Login: reference/ldap.md
+      - OIDC / SSO Login: reference/oidc.md
       - Additional References: reference/additional-references.md
       - FAQ: reference/faq.md
   - About:
