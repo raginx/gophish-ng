@@ -9,6 +9,7 @@ import (
 	"github.com/raginx/gophish-ng/audit"
 	"github.com/raginx/gophish-ng/ldap"
 	log "github.com/raginx/gophish-ng/logger"
+	"github.com/raginx/gophish-ng/oidcauth"
 )
 
 var validConfig = []byte(`{
@@ -69,6 +70,7 @@ func TestLoadConfig(t *testing.T) {
 	expectedConfig.Logging = &log.Config{}
 	expectedConfig.AuditLog = &audit.Config{}
 	expectedConfig.LDAP = &ldap.Config{}
+	expectedConfig.OIDC = &oidcauth.Config{}
 	if !reflect.DeepEqual(expectedConfig, conf) {
 		t.Fatalf("invalid config received. expected %#v got %#v", expectedConfig, conf)
 	}
