@@ -45,6 +45,12 @@
             <input type="hidden" name="csrf_token" value="{{.Token}}" />
             <button class="btn btn-lg btn-primary btn-block" type="submit">Sign in</button>
         </form>
+        {{ if .OIDCEnabled }}
+        <div class="form-signin sso-login">
+            <div class="sso-divider"><span>or</span></div>
+            <a id="oidc-login-button" class="btn btn-lg btn-secondary btn-block" href="/auth/oidc/login{{ if .Next }}?next={{ .Next }}{{ end }}">{{ .OIDCButtonLabel }}</a>
+        </div>
+        {{ end }}
     </div>
     <!-- Placed at the end of the document so the pages load faster -->
     <script src="/js/dist/vendor.min.js"></script>
