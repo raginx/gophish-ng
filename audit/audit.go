@@ -53,6 +53,10 @@ const (
 	ReasonLDAPInvalidCredentials = "ldap_invalid_credentials"
 	ReasonLDAPError              = "ldap_error"
 	ReasonNoLocalAccount         = "no_local_account"
+	ReasonOIDCError              = "oidc_error"
+	ReasonOIDCInvalid            = "oidc_invalid"
+	ReasonOIDCStateMismatch      = "oidc_state_mismatch"
+	ReasonOIDCIdentityConflict   = "oidc_identity_conflict"
 )
 
 // Actor is who performed the action. ID is omitted when unknown (e.g. a login

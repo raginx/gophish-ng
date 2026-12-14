@@ -9,6 +9,7 @@ import (
 	gophishcrypto "github.com/raginx/gophish-ng/crypto"
 	"github.com/raginx/gophish-ng/ldap"
 	log "github.com/raginx/gophish-ng/logger"
+	"github.com/raginx/gophish-ng/oidcauth"
 )
 
 // ErrSecretKeyNotConfigured is returned by SecretKeyBytes when secret_key
@@ -45,13 +46,14 @@ type Config struct {
 	// default) picks a dialect-appropriate default: 1 for SQLite (which
 	// only supports a single writer), or a small pool for MySQL. Only
 	// needed to tune for a restrictive MySQL max_connections limit.
-	DBMaxOpenConns int           `json:"db_max_open_conns"`
-	MigrationsPath string        `json:"migrations_prefix"`
-	TestFlag       bool          `json:"test_flag"`
-	ContactAddress string        `json:"contact_address"`
-	Logging        *log.Config   `json:"logging"`
-	AuditLog       *audit.Config `json:"audit_log"`
-	LDAP           *ldap.Config  `json:"ldap"`
+	DBMaxOpenConns int              `json:"db_max_open_conns"`
+	MigrationsPath string           `json:"migrations_prefix"`
+	TestFlag       bool             `json:"test_flag"`
+	ContactAddress string           `json:"contact_address"`
+	Logging        *log.Config      `json:"logging"`
+	AuditLog       *audit.Config    `json:"audit_log"`
+	LDAP           *ldap.Config     `json:"ldap"`
+	OIDC           *oidcauth.Config `json:"oidc"`
 	// SecretKey is a base64-encoded 32-byte key (e.g. from `openssl rand
 	// -base64 32`) used to encrypt secrets that need to be stored at rest,
 	// such as OAuth2 refresh tokens for IMAP email reporting
@@ -94,6 +96,9 @@ func LoadConfig(filepath string) (*Config, error) {
 	}
 	if config.LDAP == nil {
 		config.LDAP = &ldap.Config{}
+	}
+	if config.OIDC == nil {
+		config.OIDC = &oidcauth.Config{}
 	}
 	// Choosing the migrations directory based on the database used.
 	// The old liamstask/goose recursively walked this path looking for

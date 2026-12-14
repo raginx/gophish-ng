@@ -43,6 +43,7 @@ import (
 	log "github.com/raginx/gophish-ng/logger"
 	"github.com/raginx/gophish-ng/middleware"
 	"github.com/raginx/gophish-ng/models"
+	"github.com/raginx/gophish-ng/oidcauth"
 	"github.com/raginx/gophish-ng/webhook"
 )
 
@@ -124,8 +125,19 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// Setup OIDC authentication (no-op unless enabled in config). Provider
+	// discovery is deferred to first use, so an unreachable provider does not
+	// block startup or the local break-glass login.
+	oidcAuth, err := oidcauth.NewAuthenticator(conf.OIDC)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	// Create our servers
-	adminOptions := []controllers.AdminServerOption{controllers.WithLDAP(ldapAuth)}
+	adminOptions := []controllers.AdminServerOption{
+		controllers.WithLDAP(ldapAuth),
+		controllers.WithOIDC(oidcAuth),
+	}
 	if *disableMailer {
 		adminOptions = append(adminOptions, controllers.WithWorker(nil))
 	}

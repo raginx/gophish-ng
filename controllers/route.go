@@ -27,6 +27,7 @@ import (
 	mid "github.com/raginx/gophish-ng/middleware"
 	"github.com/raginx/gophish-ng/middleware/ratelimit"
 	"github.com/raginx/gophish-ng/models"
+	"github.com/raginx/gophish-ng/oidcauth"
 	"github.com/raginx/gophish-ng/util"
 	"github.com/raginx/gophish-ng/worker"
 )
@@ -43,6 +44,15 @@ type LDAPAuthenticator interface {
 	Authenticate(username, password string) (string, error)
 }
 
+// OIDCAuthenticator drives the OpenID Connect Authorization Code flow. It is
+// satisfied by *oidcauth.Authenticator; a nil authenticator means OIDC is off.
+type OIDCAuthenticator interface {
+	Enabled() bool
+	ButtonLabel() string
+	AuthCodeURL(ctx context.Context, state, nonce string) (url, verifier string, err error)
+	Exchange(ctx context.Context, code, verifier, nonce string) (oidcauth.Identity, error)
+}
+
 // AdminServer is an HTTP server that implements the administrative Gophish
 // handlers, including the dashboard and REST API.
 type AdminServer struct {
@@ -51,6 +61,7 @@ type AdminServer struct {
 	config  config.AdminServer
 	limiter *ratelimit.PostLimiter
 	ldap    LDAPAuthenticator
+	oidc    OIDCAuthenticator
 }
 
 var defaultTLSConfig = &tls.Config{
@@ -85,6 +96,15 @@ func WithWorker(w worker.Worker) AdminServerOption {
 func WithLDAP(a LDAPAuthenticator) AdminServerOption {
 	return func(as *AdminServer) {
 		as.ldap = a
+	}
+}
+
+// WithOIDC is an option that sets the OIDC authenticator used by the SSO login
+// routes. When unset (or disabled), the SSO button is hidden and only local
+// (and, if configured, LDAP) login is available.
+func WithOIDC(a OIDCAuthenticator) AdminServerOption {
+	return func(as *AdminServer) {
+		as.oidc = a
 	}
 }
 
@@ -149,6 +169,10 @@ func (as *AdminServer) registerRoutes() {
 	// Base Front-end routes
 	router.HandleFunc("/", mid.Use(as.Base, mid.RequireLogin))
 	router.HandleFunc("/login", mid.Use(as.Login, as.limiter.Limit))
+	// OIDC SSO routes. Intentionally unauthenticated (they establish the
+	// session) and rate-limited like the login form.
+	router.HandleFunc("/auth/oidc/login", mid.Use(as.OIDCLogin, as.limiter.Limit))
+	router.HandleFunc("/auth/oidc/callback", mid.Use(as.OIDCCallback, as.limiter.Limit))
 	router.HandleFunc("/logout", mid.Use(as.Logout, mid.RequireLogin))
 	router.HandleFunc("/reset_password", mid.Use(as.ResetPassword, mid.RequireLogin))
 	router.HandleFunc("/campaigns", mid.Use(as.Campaigns, mid.RequireLogin))
@@ -403,11 +427,14 @@ func (as *AdminServer) handleInvalidLogin(w http.ResponseWriter, r *http.Request
 	session := ctx.Get(r, "session").(*sessions.Session)
 	Flash(w, r, "danger", message)
 	params := struct {
-		User    models.User
-		Title   string
-		Flashes []interface{}
-		Token   string
-	}{Title: "Login", Token: csrf.Token(r)}
+		User            models.User
+		Title           string
+		Flashes         []interface{}
+		Token           string
+		OIDCEnabled     bool
+		OIDCButtonLabel string
+		Next            string
+	}{Title: "Login", Token: csrf.Token(r), OIDCEnabled: as.oidcEnabled(), OIDCButtonLabel: as.oidcButtonLabel(), Next: sanitizeNext(r.FormValue("next"))}
 	params.Flashes = session.Flashes()
 	if err := session.Save(r, w); err != nil {
 		log.Error(err)
@@ -472,11 +499,14 @@ func (as *AdminServer) Impersonate(w http.ResponseWriter, r *http.Request) {
 // a session is created
 func (as *AdminServer) Login(w http.ResponseWriter, r *http.Request) {
 	params := struct {
-		User    models.User
-		Title   string
-		Flashes []interface{}
-		Token   string
-	}{Title: "Login", Token: csrf.Token(r)}
+		User            models.User
+		Title           string
+		Flashes         []interface{}
+		Token           string
+		OIDCEnabled     bool
+		OIDCButtonLabel string
+		Next            string
+	}{Title: "Login", Token: csrf.Token(r), OIDCEnabled: as.oidcEnabled(), OIDCButtonLabel: as.oidcButtonLabel(), Next: sanitizeNext(r.FormValue("next"))}
 	session := ctx.Get(r, "session").(*sessions.Session)
 	switch r.Method {
 	case "GET":

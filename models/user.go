@@ -28,6 +28,10 @@ type User struct {
 	PasswordChangeRequired bool      `json:"password_change_required"`
 	AccountLocked          bool      `json:"account_locked"`
 	LastLogin              time.Time `json:"last_login"`
+	// OIDCIssuer and OIDCSubject bind this account to an external OIDC
+	// identity
+	OIDCIssuer  *string `json:"-" gorm:"column:oidc_issuer"`
+	OIDCSubject *string `json:"-" gorm:"column:oidc_subject"`
 }
 
 // GetUser returns the user that the given id corresponds to. If no user is found, an
@@ -58,6 +62,16 @@ func GetUserByAPIKey(key string) (User, error) {
 func GetUserByUsername(username string) (User, error) {
 	u := User{}
 	err := db.Preload("Role").Preload("Team").Where("username = ?", username).First(&u).Error
+	return u, err
+}
+
+// GetUserByOIDC returns the user bound to the given OIDC issuer and subject.
+// If no user is linked to that identity, an error is returned.
+func GetUserByOIDC(issuer, subject string) (User, error) {
+	u := User{}
+	err := db.Preload("Role").Preload("Team").
+		Where("oidc_issuer = ? AND oidc_subject = ?", issuer, subject).
+		First(&u).Error
 	return u, err
 }
 
