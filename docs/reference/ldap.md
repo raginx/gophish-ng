@@ -54,6 +54,40 @@ Restart Gophish after changing the configuration.
 | `username_attribute` | Optional. Attribute read from the matched entry and used as the canonical Gophish username to match against. Empty = use the submitted username. |
 | `timeout` | Dial/operation timeout in seconds (default 10). |
 
+### Docker / environment variables
+
+When running the [Docker image](../getting-started/installation.md#installing-gophish-ng-using-docker),
+you can configure LDAP through environment variables instead of mounting a
+`config.json`. Each variable sets the matching field above; unset variables keep
+the image default.
+
+| Environment Variable | Field |
+|---|---|
+| `LDAP_ENABLED` | `enabled` (`true` / `false`) |
+| `LDAP_SERVER_URL` | `server_url` |
+| `LDAP_START_TLS` | `start_tls` (`true` / `false`) |
+| `LDAP_ALLOW_INSECURE` | `allow_insecure` (`true` / `false`) |
+| `LDAP_SKIP_TLS_VERIFY` | `skip_tls_verify` (`true` / `false`) |
+| `LDAP_BIND_DN` | `bind_dn` |
+| `LDAP_BIND_PASSWORD` | `bind_password` |
+| `LDAP_BASE_DN` | `base_dn` |
+| `LDAP_USER_FILTER` | `user_filter` |
+| `LDAP_USERNAME_ATTRIBUTE` | `username_attribute` |
+| `LDAP_TIMEOUT` | `timeout` (seconds) |
+
+```sh
+docker run -d \
+  -p 3333:3333 -p 8080:8080 \
+  -e ADMIN_SERVER_LISTEN_URL=0.0.0.0:3333 \
+  -e LDAP_ENABLED=true \
+  -e LDAP_SERVER_URL=ldaps://dc.example.com:636 \
+  -e LDAP_BIND_DN='cn=gophish,ou=service,dc=example,dc=com' \
+  -e LDAP_BIND_PASSWORD='<service-account-password>' \
+  -e LDAP_BASE_DN='ou=users,dc=example,dc=com' \
+  -e LDAP_USER_FILTER='(sAMAccountName=%s)' \
+  ghcr.io/raginx/gophish-ng:latest
+```
+
 ### Active Directory example
 
 ```json

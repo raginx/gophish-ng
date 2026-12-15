@@ -58,6 +58,17 @@ The image exposes the admin server on `3333`/`3443` and the phishing server on `
 | `CONTACT_ADDRESS` | contact\_address |
 | `LOGGING_FILENAME` | logging.filename |
 | `LOGGING_LEVEL` | logging.level |
+| `LDAP_ENABLED` | ldap.enabled (`true`/`false`) |
+| `LDAP_SERVER_URL` | ldap.server\_url |
+| `LDAP_START_TLS` | ldap.start\_tls (`true`/`false`) |
+| `LDAP_ALLOW_INSECURE` | ldap.allow\_insecure (`true`/`false`) |
+| `LDAP_SKIP_TLS_VERIFY` | ldap.skip\_tls\_verify (`true`/`false`) |
+| `LDAP_BIND_DN` | ldap.bind\_dn |
+| `LDAP_BIND_PASSWORD` | ldap.bind\_password |
+| `LDAP_BASE_DN` | ldap.base\_dn |
+| `LDAP_USER_FILTER` | ldap.user\_filter |
+| `LDAP_USERNAME_ATTRIBUTE` | ldap.username\_attribute |
+| `LDAP_TIMEOUT` | ldap.timeout (seconds) |
 | `OIDC_ENABLED` | oidc.enabled (`true`/`false`) |
 | `OIDC_ISSUER_URL` | oidc.issuer\_url |
 | `OIDC_CLIENT_ID` | oidc.client\_id |

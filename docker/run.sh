@@ -104,6 +104,74 @@ if [ -n "${LOGGING_LEVEL+set}" ] ; then
         cat config.json.tmp > config.json
 fi
 
+# set config for LDAP admin login
+if [ -n "${LDAP_ENABLED+set}" ] ; then
+    jq -r \
+        --argjson LDAP_ENABLED "${LDAP_ENABLED}" \
+        '.ldap.enabled = $LDAP_ENABLED' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_SERVER_URL+set}" ] ; then
+    jq -r \
+        --arg LDAP_SERVER_URL "${LDAP_SERVER_URL}" \
+        '.ldap.server_url = $LDAP_SERVER_URL' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_START_TLS+set}" ] ; then
+    jq -r \
+        --argjson LDAP_START_TLS "${LDAP_START_TLS}" \
+        '.ldap.start_tls = $LDAP_START_TLS' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_ALLOW_INSECURE+set}" ] ; then
+    jq -r \
+        --argjson LDAP_ALLOW_INSECURE "${LDAP_ALLOW_INSECURE}" \
+        '.ldap.allow_insecure = $LDAP_ALLOW_INSECURE' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_SKIP_TLS_VERIFY+set}" ] ; then
+    jq -r \
+        --argjson LDAP_SKIP_TLS_VERIFY "${LDAP_SKIP_TLS_VERIFY}" \
+        '.ldap.skip_tls_verify = $LDAP_SKIP_TLS_VERIFY' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_BIND_DN+set}" ] ; then
+    jq -r \
+        --arg LDAP_BIND_DN "${LDAP_BIND_DN}" \
+        '.ldap.bind_dn = $LDAP_BIND_DN' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_BIND_PASSWORD+set}" ] ; then
+    jq -r \
+        --arg LDAP_BIND_PASSWORD "${LDAP_BIND_PASSWORD}" \
+        '.ldap.bind_password = $LDAP_BIND_PASSWORD' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_BASE_DN+set}" ] ; then
+    jq -r \
+        --arg LDAP_BASE_DN "${LDAP_BASE_DN}" \
+        '.ldap.base_dn = $LDAP_BASE_DN' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_USER_FILTER+set}" ] ; then
+    jq -r \
+        --arg LDAP_USER_FILTER "${LDAP_USER_FILTER}" \
+        '.ldap.user_filter = $LDAP_USER_FILTER' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_USERNAME_ATTRIBUTE+set}" ] ; then
+    jq -r \
+        --arg LDAP_USERNAME_ATTRIBUTE "${LDAP_USERNAME_ATTRIBUTE}" \
+        '.ldap.username_attribute = $LDAP_USERNAME_ATTRIBUTE' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${LDAP_TIMEOUT+set}" ] ; then
+    jq -r \
+        --argjson LDAP_TIMEOUT "${LDAP_TIMEOUT}" \
+        '.ldap.timeout = $LDAP_TIMEOUT' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+
 # set config for OIDC admin login
 if [ -n "${OIDC_ENABLED+set}" ] ; then
     jq -r \
