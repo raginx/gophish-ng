@@ -9,7 +9,9 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/raginx/gophish-ng/config"
 	"github.com/raginx/gophish-ng/models"
@@ -435,5 +437,60 @@ func TestRedirectTemplating(t *testing.T) {
 	}
 	if gotURL.String() != expectedURL {
 		t.Fatalf("invalid redirect received. expected %s got %s", expectedURL, gotURL)
+	}
+}
+
+func TestTruncateUserAgent(t *testing.T) {
+	short := "Mozilla/5.0 (X11; Linux x86_64)"
+	if got := truncateUserAgent(short); got != short {
+		t.Fatalf("short user agent changed. expected %q got %q", short, got)
+	}
+
+	long := strings.Repeat("a", maxUserAgentLength+100)
+	if got := truncateUserAgent(long); len(got) != maxUserAgentLength {
+		t.Fatalf("long user agent not truncated. expected length %d got %d", maxUserAgentLength, len(got))
+	}
+
+	// A multi-byte rune straddling the limit must be dropped, not split.
+	multi := strings.Repeat("a", maxUserAgentLength-1) + "ä"
+	got := truncateUserAgent(multi)
+	if !utf8.ValidString(got) {
+		t.Fatalf("truncated user agent is not valid UTF-8: %q", got)
+	}
+	if len(got) != maxUserAgentLength-1 {
+		t.Fatalf("unexpected truncated length. expected %d got %d", maxUserAgentLength-1, len(got))
+	}
+}
+
+func TestClickStoresTruncatedUserAgent(t *testing.T) {
+	ctx := setupTest(t)
+	defer tearDown(t, ctx)
+	campaign := getFirstCampaign(t)
+	result := campaign.Results[0]
+
+	ua := "XSS<img src=x onerror=alert(1)>/1.0 " + strings.Repeat("a", maxUserAgentLength)
+	req, err := http.NewRequest("GET", fmt.Sprintf("%s/?%s=%s", ctx.phishServer.URL, models.RecipientParameter, result.RId), nil)
+	if err != nil {
+		t.Fatalf("error building request: %v", err)
+	}
+	req.Header.Set("User-Agent", ua)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("error requesting / endpoint: %v", err)
+	}
+	resp.Body.Close()
+
+	campaign = getFirstCampaign(t)
+	lastEvent := campaign.Events[len(campaign.Events)-1]
+	details := models.EventDetails{}
+	if err := json.Unmarshal([]byte(lastEvent.Details), &details); err != nil {
+		t.Fatalf("error unmarshaling event details: %v", err)
+	}
+	stored := details.Browser["user-agent"]
+	if len(stored) != maxUserAgentLength {
+		t.Fatalf("stored user agent not truncated. expected length %d got %d", maxUserAgentLength, len(stored))
+	}
+	if stored != ua[:maxUserAgentLength] {
+		t.Fatalf("stored user agent does not match the truncated header")
 	}
 }

@@ -40,8 +40,8 @@ function save(idx) {
     $.each($("#attachmentsTable").DataTable().rows().data(), function (i, target) {
         template.attachments.push({
             name: unescapeHtml(target[1]),
-            content: target[3],
-            type: target[4],
+            content: unescapeHtml(target[3]),
+            type: unescapeHtml(target[4]),
         })
     })
 
@@ -143,8 +143,8 @@ function attach(files) {
                 '<i class="fa ' + icon + '"></i>',
                 escapeHtml(file.name),
                 '<span class="remove-row"><i class="fa fa-trash-o"></i></span>',
-                reader.result.split(",")[1],
-                file.type || "application/octet-stream"
+                escapeHtml(reader.result.split(",")[1]),
+                escapeHtml(file.type || "application/octet-stream")
             ]).draw()
         }
         reader.onerror = function (e) {
@@ -198,8 +198,8 @@ function edit(idx) {
                     '<i class="fa ' + icon + '"></i>',
                     escapeHtml(file.name),
                     '<span class="remove-row"><i class="fa fa-trash-o"></i></span>',
-                    file.content,
-                    file.type || "application/octet-stream"
+                    escapeHtml(file.content),
+                    escapeHtml(file.type || "application/octet-stream")
                 ])
             })
             attachmentsTable.rows.add(attachmentRows).draw()
@@ -264,8 +264,8 @@ function copy(idx) {
                 '<i class="fa ' + icon + '"></i>',
                 escapeHtml(file.name),
                 '<span class="remove-row"><i class="fa fa-trash-o"></i></span>',
-                file.content,
-                file.type || "application/octet-stream"
+                escapeHtml(file.content),
+                escapeHtml(file.type || "application/octet-stream")
             ]).draw()
         })
         // Handle Deletion

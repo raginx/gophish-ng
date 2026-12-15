@@ -22,7 +22,7 @@ const saveWebhook = (id) => {
                 dismiss();
                 load();
                 hideModal();
-                successFlash(`Webhook "${escapeHtml(wh.name)}" has been updated successfully!`);
+                successFlash(`Webhook "${wh.name}" has been updated successfully!`);
             })
             .fail(function(data) {
                 modalError(data.responseJSON.message)
@@ -33,7 +33,7 @@ const saveWebhook = (id) => {
                 load();
                 dismiss();
                 hideModal();
-                successFlash(`Webhook "${escapeHtml(wh.name)}" has been created successfully!`);
+                successFlash(`Webhook "${wh.name}" has been created successfully!`);
             })
             .fail(function(data) {
                 modalError(data.responseJSON.message)
@@ -111,7 +111,7 @@ const deleteWebhook = (id, el) => {
     }
     Swal.fire({
         title: "Are you sure?",
-        text: `This will delete the webhook '${escapeHtml(wh.name)}'`,
+        text: `This will delete the webhook '${wh.name}'`,
         icon: "warning",
         animation: false,
         showCancelButton: true,
@@ -151,7 +151,7 @@ const pingUrl = (btn, whId) => {
     api.webhookId.ping(whId)
         .done(function(wh) {
             btn.disabled = false;
-            successFlash(`Ping of "${escapeHtml(wh.name)}" webhook succeeded.`);
+            successFlash(`Ping of "${wh.name}" webhook succeeded.`);
         })
         .fail(function(data) {
             btn.disabled = false;
@@ -159,7 +159,7 @@ const pingUrl = (btn, whId) => {
             if (!wh) {
                 return
             }
-            errorFlash(`Ping of "${escapeHtml(wh.name)}" webhook failed: "${escapeHtml(data.responseJSON.message)}"`)
+            errorFlash(`Ping of "${wh.name}" webhook failed: "${data.responseJSON.message}"`)
         });
 };
 

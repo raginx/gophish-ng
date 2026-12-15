@@ -82,8 +82,7 @@ function submitContentPack(pack) {
 }
 
 function contentPackModalError(message) {
-    $("#importContentPack\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + message + "</div>")
+    $("#importContentPack\\.flashes").empty().append(flashHtml("danger", "exclamation-circle", message))
 }
 
 function loadTemplates() {

@@ -450,9 +450,11 @@ var renderDevice = function (event_details) {
         browserVersion = '(Version: ' + ua.browser.version + ')'
     }
 
+    // The browser name and version come from the visitor's User-Agent header
+    // and are attacker-controlled: bowser's fallback parser keeps markup.
     var browserString = '<div class="timeline-device-browser"><span class="fa fa-stack">' +
         '<i class="fa fa-' + escapeHtml(browserIcon) + ' fa-stack-1x"></i></span> ' +
-        deviceBrowser + ' ' + browserVersion + '</div>'
+        escapeHtml(deviceBrowser) + ' ' + escapeHtml(browserVersion) + '</div>'
 
     detailsString += browserString
 
@@ -534,7 +536,7 @@ function renderTimeline(data) {
                 if (details.error) {
                     results += '<div class="timeline-event-details"><i class="fa fa-caret-right"></i> View Details</div>'
                     results += '<div class="timeline-event-results">'
-                    results += '<span class="badge text-bg-secondary">Error</span> ' + details.error
+                    results += '<span class="badge text-bg-secondary">Error</span> ' + escapeHtml(details.error)
                     results += '</div>'
                 }
             }
@@ -620,7 +622,7 @@ var renderTimelineChart = function (chartopts) {
             trigger: 'item',
             formatter: function (params) {
                 return moment(params.value[0]).format('dddd, MMM D h:mm:ss a') +
-                    '<br>Event: ' + params.data.message + '<br>Email: <b>' + params.data.email + '</b>'
+                    '<br>Event: ' + escapeHtml(params.data.message) + '<br>Email: <b>' + escapeHtml(params.data.email) + '</b>'
             }
         },
         legend: {

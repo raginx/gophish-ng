@@ -251,7 +251,7 @@ function generateTimelineChart(campaigns) {
             formatter: function (params) {
                 var point = params[0]
                 return moment(point.value[0]).format('dddd, MMM D h:mm:ss a') +
-                    '<br>' + point.data.name + '<br>% Success: <b>' + point.value[1] + '%</b>'
+                    '<br>' + escapeHtml(point.data.name) + '<br>% Success: <b>' + point.value[1] + '%</b>'
             }
         },
         legend: {

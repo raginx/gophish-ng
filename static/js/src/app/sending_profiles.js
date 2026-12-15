@@ -36,8 +36,7 @@ function sendTestEmail() {
             $("#sendTestModalSubmit").html(btnHtml)
         })
         .fail(function (data) {
-            $("#sendTestEmailModal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-	    <i class=\"fa fa-exclamation-circle\"></i> " + escapeHtml(data.responseJSON.message) + "</div>")
+            $("#sendTestEmailModal\\.flashes").empty().append(flashHtml("danger", "exclamation-circle", data.responseJSON.message))
             $("#sendTestModalSubmit").html(btnHtml)
         })
 }
@@ -223,7 +222,7 @@ function load() {
                     profileRows.push([
                         escapeHtml(profile.name),
                         renderTagChips(profile.tags),
-                        profile.interface_type,
+                        escapeHtml(profile.interface_type),
                         moment(profile.modified_date).format('MMM D, YYYY h:mm a'),
                         (canModifyObjects() ? "<div class='pull-right'><span data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal'><button class='btn btn-sm btn-primary' data-bs-toggle='tooltip' data-bs-placement='left' title='Edit Profile' onclick='edit(" + i + ")'>\
                     <i class='fa fa-pencil'></i>\

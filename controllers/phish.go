@@ -42,6 +42,20 @@ type TransparencyResponse struct {
 // to return a transparency response.
 const TransparencySuffix = "+"
 
+// maxUserAgentLength caps the length of the User-Agent header stored with a
+// campaign event. Real browsers stay well below it; anything longer is
+// truncated so a visitor cannot store arbitrarily large values.
+const maxUserAgentLength = 1024
+
+// truncateUserAgent shortens ua to at most maxUserAgentLength bytes without
+// leaving a partial UTF-8 sequence at the end.
+func truncateUserAgent(ua string) string {
+	if len(ua) <= maxUserAgentLength {
+		return ua
+	}
+	return strings.ToValidUTF8(ua[:maxUserAgentLength], "")
+}
+
 // PhishingServerOption is a functional option that is used to configure the
 // the phishing server
 type PhishingServerOption func(*PhishingServer)
@@ -389,7 +403,7 @@ func setupContext(r *http.Request) (*http.Request, error) {
 		Browser: make(map[string]string),
 	}
 	d.Browser["address"] = ip
-	d.Browser["user-agent"] = r.Header.Get("User-Agent")
+	d.Browser["user-agent"] = truncateUserAgent(r.Header.Get("User-Agent"))
 
 	r = ctx.Set(r, "rid", rid)
 	r = ctx.Set(r, "result", rs)

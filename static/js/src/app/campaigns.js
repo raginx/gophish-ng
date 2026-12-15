@@ -70,8 +70,7 @@ function launch() {
                         campaign = data
                     })
                     .fail(function (data) {
-                        $("#modal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-            <i class=\"fa fa-exclamation-circle\"></i> " + data.responseJSON.message + "</div>")
+                        modalError(data.responseJSON.message)
                         Swal.close()
                     })
             })
@@ -118,8 +117,7 @@ function sendTestEmail() {
             $("#sendTestModalSubmit").html(btnHtml)
         })
         .fail(function (data) {
-            $("#sendTestEmailModal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-            <i class=\"fa fa-exclamation-circle\"></i> " + data.responseJSON.message + "</div>")
+            $("#sendTestEmailModal\\.flashes").empty().append(flashHtml("danger", "exclamation-circle", data.responseJSON.message))
             $("#sendTestModalSubmit").html(btnHtml)
         })
 }
@@ -303,8 +301,7 @@ function copy(idx) {
             $("#url").val(campaign.url)
         })
         .fail(function (data) {
-            $("#modal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-            <i class=\"fa fa-exclamation-circle\"></i> " + data.responseJSON.message + "</div>")
+            modalError(data.responseJSON.message)
         })
 }
 

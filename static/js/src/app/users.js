@@ -22,7 +22,7 @@ const save = (id) => {
         user.id = id
         api.userId.put(user)
             .done((data) => {
-                successFlash("User " + escapeHtml(user.username) + " updated successfully!")
+                successFlash("User " + user.username + " updated successfully!")
                 load()
                 dismiss()
                 hideModal()
@@ -35,7 +35,7 @@ const save = (id) => {
         // to /user
         api.users.post(user)
             .done((data) => {
-                successFlash("User " + escapeHtml(user.username) + " registered successfully!")
+                successFlash("User " + user.username + " registered successfully!")
                 load()
                 dismiss()
                 hideModal()
@@ -96,14 +96,14 @@ const deleteUser = (id, el) => {
     if (user.username == "admin") {
         Swal.fire({
             title: "Unable to Delete User",
-            text: "The user account " + escapeHtml(user.username) + " cannot be deleted.",
+            text: "The user account " + user.username + " cannot be deleted.",
             icon: "info"
         });
         return
     }
     Swal.fire({
         title: "Are you sure?",
-        text: "This will delete the account for " + escapeHtml(user.username) + ". Campaigns, templates, and other objects they created stay with their team.\n\nThis can't be undone!",
+        text: "This will delete the account for " + user.username + ". Campaigns, templates, and other objects they created stay with their team.\n\nThis can't be undone!",
         icon: "warning",
         animation: false,
         showCancelButton: true,

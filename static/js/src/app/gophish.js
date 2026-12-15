@@ -1,38 +1,36 @@
+// flashHtml builds an alert box for the flash helpers below. The message is
+// always treated as plain text and escaped, so callers must not pass HTML.
+function flashHtml(kind, icon, message) {
+    return "<div style=\"text-align:center\" class=\"alert alert-" + kind + "\">" +
+        "<i class=\"fa fa-" + icon + "\"></i> " + escapeHtml(message) + "</div>"
+}
+
 function errorFlash(message) {
-    $("#flashes").empty()
-    $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + message + "</div>")
+    $("#flashes").empty().append(flashHtml("danger", "exclamation-circle", message))
 }
 
 function successFlash(message) {
-    $("#flashes").empty()
-    $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-success\">\
-        <i class=\"fa fa-check-circle\"></i> " + message + "</div>")
+    $("#flashes").empty().append(flashHtml("success", "check-circle", message))
 }
 
 // Fade message after n seconds
 function errorFlashFade(message, fade) {
-    $("#flashes").empty()
-    $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + message + "</div>")
-    setTimeout(function(){ 
-        $("#flashes").empty() 
+    errorFlash(message)
+    setTimeout(function () {
+        $("#flashes").empty()
     }, fade * 1000);
 }
-// Fade message after n seconds
-function successFlashFade(message, fade) {  
-    $("#flashes").empty()
-    $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-success\">\
-        <i class=\"fa fa-check-circle\"></i> " + message + "</div>")
-    setTimeout(function(){ 
-        $("#flashes").empty() 
-    }, fade * 1000);
 
+// Fade message after n seconds
+function successFlashFade(message, fade) {
+    successFlash(message)
+    setTimeout(function () {
+        $("#flashes").empty()
+    }, fade * 1000);
 }
 
 function modalError(message) {
-    $("#modal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + message + "</div>")
+    $("#modal\\.flashes").empty().append(flashHtml("danger", "exclamation-circle", message))
 }
 
 function query(endpoint, method, data, async) {
@@ -49,8 +47,23 @@ function query(endpoint, method, data, async) {
     })
 }
 
+var htmlEscapes = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+}
+
+// escapeHtml encodes text for use in HTML element content and in quoted
+// attribute values (both single and double quotes are encoded).
 function escapeHtml(text) {
-    return $("<div/>").text(text).html()
+    if (text === undefined || text === null) {
+        return ""
+    }
+    return String(text).replace(/[&<>"']/g, function (c) {
+        return htmlEscapes[c]
+    })
 }
 window.escapeHtml = escapeHtml
 
@@ -146,8 +159,10 @@ function showTab(selector) {
 }
 window.showTab = showTab
 
+// unescapeHtml decodes HTML entities. It parses into an inert document so
+// that markup in the input can never run scripts or load resources.
 function unescapeHtml(html) {
-    return $("<div/>").html(html).text()
+    return new DOMParser().parseFromString(String(html), "text/html").documentElement.textContent
 }
 
 /**
