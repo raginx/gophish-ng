@@ -104,5 +104,55 @@ if [ -n "${LOGGING_LEVEL+set}" ] ; then
         cat config.json.tmp > config.json
 fi
 
+# set config for OIDC admin login
+if [ -n "${OIDC_ENABLED+set}" ] ; then
+    jq -r \
+        --argjson OIDC_ENABLED "${OIDC_ENABLED}" \
+        '.oidc.enabled = $OIDC_ENABLED' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${OIDC_ISSUER_URL+set}" ] ; then
+    jq -r \
+        --arg OIDC_ISSUER_URL "${OIDC_ISSUER_URL}" \
+        '.oidc.issuer_url = $OIDC_ISSUER_URL' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${OIDC_CLIENT_ID+set}" ] ; then
+    jq -r \
+        --arg OIDC_CLIENT_ID "${OIDC_CLIENT_ID}" \
+        '.oidc.client_id = $OIDC_CLIENT_ID' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${OIDC_CLIENT_SECRET+set}" ] ; then
+    jq -r \
+        --arg OIDC_CLIENT_SECRET "${OIDC_CLIENT_SECRET}" \
+        '.oidc.client_secret = $OIDC_CLIENT_SECRET' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${OIDC_REDIRECT_URL+set}" ] ; then
+    jq -r \
+        --arg OIDC_REDIRECT_URL "${OIDC_REDIRECT_URL}" \
+        '.oidc.redirect_url = $OIDC_REDIRECT_URL' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${OIDC_SCOPES+set}" ] ; then
+    jq -r \
+        --arg OIDC_SCOPES "${OIDC_SCOPES}" \
+        '.oidc.scopes = ($OIDC_SCOPES|split(",")|map(gsub("^\\s+|\\s+$"; ""))|map(select(. != "")))' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${OIDC_USERNAME_CLAIM+set}" ] ; then
+    jq -r \
+        --arg OIDC_USERNAME_CLAIM "${OIDC_USERNAME_CLAIM}" \
+        '.oidc.username_claim = $OIDC_USERNAME_CLAIM' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${OIDC_BUTTON_LABEL+set}" ] ; then
+    jq -r \
+        --arg OIDC_BUTTON_LABEL "${OIDC_BUTTON_LABEL}" \
+        '.oidc.button_label = $OIDC_BUTTON_LABEL' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+
 # start gophish
 ./gophish

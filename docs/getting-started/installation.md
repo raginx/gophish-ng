@@ -58,6 +58,14 @@ The image exposes the admin server on `3333`/`3443` and the phishing server on `
 | `CONTACT_ADDRESS` | contact\_address |
 | `LOGGING_FILENAME` | logging.filename |
 | `LOGGING_LEVEL` | logging.level |
+| `OIDC_ENABLED` | oidc.enabled (`true`/`false`) |
+| `OIDC_ISSUER_URL` | oidc.issuer\_url |
+| `OIDC_CLIENT_ID` | oidc.client\_id |
+| `OIDC_CLIENT_SECRET` | oidc.client\_secret |
+| `OIDC_REDIRECT_URL` | oidc.redirect\_url |
+| `OIDC_SCOPES` | oidc.scopes (comma-separated) |
+| `OIDC_USERNAME_CLAIM` | oidc.username\_claim |
+| `OIDC_BUTTON_LABEL` | oidc.button\_label |
 
 Example:
 

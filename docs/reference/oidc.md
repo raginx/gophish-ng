@@ -53,6 +53,36 @@ restart Gophish.
 | `username_claim` | ID token claim used to link to a local account on first login. Defaults to `preferred_username`. |
 | `button_label` | Optional text for the SSO button. Defaults to `Login with SSO`. |
 
+### Docker / environment variables
+
+When running the [Docker image](../getting-started/installation.md#installing-gophish-ng-using-docker),
+you can configure OIDC through environment variables instead of mounting a
+`config.json`. Each variable sets the matching field above; unset variables keep
+the image default.
+
+| Environment Variable | Field |
+|---|---|
+| `OIDC_ENABLED` | `enabled` (`true` / `false`) |
+| `OIDC_ISSUER_URL` | `issuer_url` |
+| `OIDC_CLIENT_ID` | `client_id` |
+| `OIDC_CLIENT_SECRET` | `client_secret` |
+| `OIDC_REDIRECT_URL` | `redirect_url` |
+| `OIDC_SCOPES` | `scopes`, comma-separated (e.g. `openid,profile,email`) |
+| `OIDC_USERNAME_CLAIM` | `username_claim` |
+| `OIDC_BUTTON_LABEL` | `button_label` |
+
+```sh
+docker run -d \
+  -p 3333:3333 -p 8080:8080 \
+  -e ADMIN_SERVER_LISTEN_URL=0.0.0.0:3333 \
+  -e OIDC_ENABLED=true \
+  -e OIDC_ISSUER_URL=https://login.microsoftonline.com/<tenant-id>/v2.0 \
+  -e OIDC_CLIENT_ID=<application-id> \
+  -e OIDC_CLIENT_SECRET=<client-secret> \
+  -e OIDC_REDIRECT_URL=https://admin.example.com/auth/oidc/callback \
+  ghcr.io/raginx/gophish-ng:latest
+```
+
 ### Provider examples
 
 | Provider | `issuer_url` | `username_claim` |
