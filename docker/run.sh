@@ -222,5 +222,19 @@ if [ -n "${OIDC_BUTTON_LABEL+set}" ] ; then
         cat config.json.tmp > config.json
 fi
 
+# set config for audit log
+if [ -n "${AUDIT_LOG_ENABLED+set}" ] ; then
+    jq -r \
+        --argjson AUDIT_LOG_ENABLED "${AUDIT_LOG_ENABLED}" \
+        '.audit_log.enabled = $AUDIT_LOG_ENABLED' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+if [ -n "${AUDIT_LOG_PATH+set}" ] ; then
+    jq -r \
+        --arg AUDIT_LOG_PATH "${AUDIT_LOG_PATH}" \
+        '.audit_log.path = $AUDIT_LOG_PATH' config.json > config.json.tmp && \
+        cat config.json.tmp > config.json
+fi
+
 # start gophish
 ./gophish
