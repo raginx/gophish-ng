@@ -395,6 +395,11 @@ function replay(event_idx) {
  * 
  */
 var renderDevice = function (event_details) {
+    // Events created outside the phishing server (API, imports, seed data)
+    // may carry no browser details at all.
+    if (!event_details.browser || !event_details.browser['user-agent']) {
+        return ''
+    }
     var ua = bowser.parse(event_details.browser['user-agent'])
     var detailsString = '<div class="timeline-device-details">'
 
