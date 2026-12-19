@@ -836,6 +836,12 @@ function poll() {
                 })
                 var chart = pieCharts[statusMapping[status] + '_chart']
                 chart.setOption({
+                    // The count in the middle of the donut is the second
+                    // title (see renderPieChart); without updating it the
+                    // ring changed on refresh but the number did not.
+                    title: [{}, {
+                        text: String(count)
+                    }],
                     series: [{
                         data: email_data.map(function (d, i) {
                             return {
