@@ -1,7 +1,9 @@
 name: Build Gophish Release
 on:
     release:
-        types: [created, published]
+        # Only "published": publishing a release directly fires both
+        # "created" and "published", which ran this workflow twice.
+        types: [published]
 
 jobs:
     build:
@@ -35,6 +37,8 @@ jobs:
                     - os: macos-latest
                       arch: '386'
         steps:
+            # Check out first so setup-go finds go.sum for its module cache.
+            - uses: actions/checkout@v7
             - name: Set up Go
               uses: actions/setup-go@v7
               with:
@@ -47,7 +51,6 @@ jobs:
               run: echo "RELEASE=gophish-${{ github.event.release.tag_name }}-${{ matrix.releaseos }}-64bit" >> $GITHUB_ENV
             - if: matrix.os == 'windows-latest'
               run: echo "RELEASE=gophish-${{ github.event.release.tag_name }}-${{ matrix.releaseos }}-64bit" | Out-File -FilePath $env:GITHUB_ENV -Append # https://github.com/actions/runner/issues/1636
-            - uses: actions/checkout@v7
             - name: Build ${{ matrix.goos }}/${{ matrix.arch }}
               run: go build -o ${{ matrix.bin }}
               env:
@@ -132,7 +135,9 @@ jobs:
                 for FILE in releases/*
                 do
                   echo "Uploading ${FILE}";
-                  curl \
+                  # --fail-with-body: fail the job (and show GitHub's error)
+                  # instead of silently ignoring a rejected upload.
+                  curl --fail-with-body \
                     -H "${API_HEADER}" \
                     -H "${AUTH_HEADER}" \
                     -H "Content-Type: $(file -b --mime-type ${FILE})" \
