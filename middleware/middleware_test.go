@@ -276,3 +276,11 @@ func TestApplySecurityHeaders(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionCookieSameSite(t *testing.T) {
+	// SameSite=None without Secure is rejected by browsers, which breaks
+	// login when the admin server runs without TLS.
+	if Store.Options.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("unexpected session cookie SameSite mode. expected %v got %v", http.SameSiteLaxMode, Store.Options.SameSite)
+	}
+}

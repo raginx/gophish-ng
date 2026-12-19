@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"encoding/gob"
+	"net/http"
 
 	"github.com/gorilla/securecookie"
 	"github.com/gorilla/sessions"
@@ -13,6 +14,11 @@ func init() {
 	gob.Register(&models.User{})
 	gob.Register(&models.Flash{})
 	Store.Options.HttpOnly = true
+	// gorilla/sessions >= 1.4 defaults to SameSite=None, which browsers only
+	// accept together with Secure. Without TLS
+	// Chromium would drop the session cookie and login would silently fail.
+	// Lax also keeps the OIDC callback working, since it is a top-level GET.
+	Store.Options.SameSite = http.SameSiteLaxMode
 	// This sets the maxAge to 5 days for all cookies
 	Store.MaxAge(86400 * 5)
 }
