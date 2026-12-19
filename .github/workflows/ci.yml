@@ -68,11 +68,9 @@ jobs:
     - name: Check out code
       uses: actions/checkout@v7
 
-    - name: Set up Go
-      uses: actions/setup-go@v7
-      with:
-        go-version: "1.26"
-
+    # No separate setup-go here: govulncheck-action installs Go itself
+    # (go-version-input) and a second setup-go restores the module cache
+    # on top of the first one, failing with "Cannot open: File exists".
     - name: Run govulncheck
       # GO-2025-3884 (gorilla/csrf TrustedOrigins) has no upstream fix yet
       # and isn't exploitable here (trusted_origins is empty in
