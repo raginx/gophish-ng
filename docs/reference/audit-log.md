@@ -6,7 +6,10 @@ management, and campaign lifecycle actions ) to a dedicated, append-only
 per line). The file is separate from the application log and is designed to be
 shipped to a SIEM or log aggregator.
 
-The audit log is **disabled by default**.
+The audit log is **enabled** in the `config.json` shipped with Gophish (and in
+the Docker image). If the `audit_log` block is missing from your configuration,
+for example in a `config.json` carried over from an older version, it is
+disabled.
 
 ## Enabling
 
@@ -19,13 +22,39 @@ Add an `audit_log` block to `config.json`:
 }
 ```
 
-- `enabled` - turns the audit log on. When `false` (the default), nothing is
+- `enabled` - turns the audit log on. When `false` or omitted, nothing is
   written and there is no runtime cost.
 - `path` - file the events are appended to. It is created on startup if it
   does not exist, with permissions `0600` (owner read/write only), because the
   log contains usernames and client IP addresses.
 
 Restart Gophish after changing the configuration.
+
+### Docker / environment variables
+
+When running the [Docker image](../getting-started/installation.md#installing-gophish-ng-using-docker),
+you can configure the audit log through environment variables instead of
+mounting a `config.json`. Unset variables keep the image default.
+
+| Environment Variable | Field |
+|---|---|
+| `AUDIT_LOG_ENABLED` | `enabled` (`true` / `false`) |
+| `AUDIT_LOG_PATH` | `path` |
+
+The image ships with the audit log **enabled**, writing to
+`/opt/gophish/audit.log` inside the container. To keep the log when the
+container is recreated, write it to the same mounted data directory as the
+database (see [Troubleshooting](../getting-started/troubleshooting.md)). The
+directory must already exist, since Gophish creates the file but not its parent
+directories:
+
+```yaml
+volumes:
+  - ./data:/opt/gophish/data
+environment:
+  DB_PATH: /opt/gophish/data/gophish.db
+  AUDIT_LOG_PATH: /opt/gophish/data/audit.log
+```
 
 ## Format
 

@@ -77,6 +77,8 @@ The image exposes the admin server on `3333`/`3443` and the phishing server on `
 | `OIDC_SCOPES` | oidc.scopes (comma-separated) |
 | `OIDC_USERNAME_CLAIM` | oidc.username\_claim |
 | `OIDC_BUTTON_LABEL` | oidc.button\_label |
+| `AUDIT_LOG_ENABLED` | audit\_log.enabled (`true`/`false`) |
+| `AUDIT_LOG_PATH` | audit\_log.path |
 
 Example:
 
