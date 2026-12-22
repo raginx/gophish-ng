@@ -264,10 +264,10 @@ function load() {
                         renderTagChips(group.tags),
                         escapeHtml(group.num_targets),
                         moment(group.modified_date).format('MMM D, YYYY h:mm a'),
-                        (canModifyObjects() ? "<div class='pull-right'><button class='btn btn-sm btn-primary' data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal' onclick='edit(" + group.id + ")'>\
+                        (canModifyObjects() ? "<div class='pull-right'><button class='btn btn-sm btn-primary edit_button' data-id='" + group.id + "' data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal'>\
                     <i class='fa fa-pencil'></i>\
                     </button>\
-                    <button class='btn btn-sm btn-danger' onclick='deleteGroup(" + group.id + ", this)'>\
+                    <button class='btn btn-sm btn-danger delete_button' data-id='" + group.id + "'>\
                     <i class='fa fa-trash-o'></i>\
                     </button></div>" : "")
                     ])
@@ -286,6 +286,17 @@ function load() {
 
 $(document).ready(function () {
     load()
+    // Event handlers are bound here instead of inline onclick attributes,
+    // which the Content-Security-Policy does not allow.
+    $("#new_button").on("click", function () {
+        edit(-1)
+    });
+    $("#groupTable").on("click", ".edit_button", function () {
+        edit($(this).data("id"))
+    });
+    $("#groupTable").on("click", ".delete_button", function () {
+        deleteGroup($(this).data("id"), this)
+    });
     // Setup the event listeners
     // Handle manual additions
     $("#targetForm").submit(function () {

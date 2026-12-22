@@ -514,7 +514,7 @@ function renderTimeline(data) {
                     }
                 }
                 if (event.message == "Submitted Data") {
-                    results += '<div class="timeline-replay-button"><button onclick="replay(' + i + ')" class="btn btn-success">'
+                    results += '<div class="timeline-replay-button"><button data-idx="' + i + '" class="btn btn-success replay_button">'
                     results += '<i class="fa fa-refresh"></i> Replay Credentials</button></div>'
                     results += '<div class="timeline-event-details"><i class="fa fa-caret-right"></i> View Details</div>'
                 }
@@ -767,7 +767,7 @@ function createStatusLabel(status, send_date, rid) {
     // Let the admin retry a single failed send without recreating the
     // whole campaign
     if (status == "Error" && canModifyObjects()) {
-        statusColumn += " <i role=\"button\" class=\"fa fa-repeat text-muted\" data-bs-toggle=\"tooltip\" title=\"Resend\" onclick=\"resend_mail('" + rid + "', '" + campaign.id + "');\"></i>"
+        statusColumn += " <i role=\"button\" class=\"fa fa-repeat text-muted resend_button\" data-bs-toggle=\"tooltip\" title=\"Resend\" data-rid=\"" + escapeHtml(rid) + "\"></i>"
     }
     return statusColumn
 }
@@ -959,7 +959,7 @@ function load() {
                                     if (reported) {
                                         return "<i class='fa fa-check-circle text-center text-success'></i>"
                                     }
-                                    return "<i role='button' class='fa fa-times-circle text-center text-muted' onclick='report_mail(\"" + row[0] + "\", \"" + campaign.id + "\");'></i>"
+                                    return "<i role='button' class='fa fa-times-circle text-center text-muted report_button' data-rid='" + escapeHtml(row[0]) + "'></i>"
                                 }
                                 return reported
                             },
@@ -1477,6 +1477,37 @@ function savePhishScale() {
 }
 
 $(document).ready(function () {
+    // Event handlers are bound here instead of inline onclick attributes,
+    // which the Content-Security-Policy does not allow.
+    $("#report_button").on("click", openReport)
+    $("#export_results_csv").on("click", function (e) {
+        e.preventDefault()
+        exportAsCSV('results')
+    })
+    $("#export_events_csv").on("click", function (e) {
+        e.preventDefault()
+        exportAsCSV('events')
+    })
+    $("#complete_button").on("click", completeCampaign)
+    $("#resend_failed_button").on("click", function () {
+        resend_all_failed(campaign.id)
+    })
+    $("#scrub_button").on("click", scrubCampaign)
+    $("#refresh_btn").on("click", function () {
+        refresh()
+    })
+    $("#delete_button").on("click", deleteCampaign)
+    $("#ps_save_button").on("click", savePhishScale)
+    // Buttons rendered into the results table and its timeline child rows
+    $("#resultsTable").on("click", ".replay_button", function () {
+        replay($(this).data("idx"))
+    })
+    $("#resultsTable").on("click", ".resend_button", function () {
+        resend_mail($(this).attr("data-rid"), campaign.id)
+    })
+    $("#resultsTable").on("click", ".report_button", function () {
+        report_mail($(this).attr("data-rid"), campaign.id)
+    })
     load();
 
     // Start the polling loop

@@ -14,21 +14,23 @@
 
     <link href="/css/dist/gophish.css" rel="stylesheet" type="text/css">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-    <script>
-        {{if .User}}
-    var user = {
-        api_key : {{ .User.ApiKey }},
-        username : {{ .User.Username }},
-        team : {{ .User.Team.Name }},
-        // Mirrors the PermissionModifyObjects check done server-side. This
-        // only hides controls the account may not use - the API enforces the
-        // same permission in EnforceViewOnly regardless of what the UI shows.
-        modify_objects : {{ .ModifyObjects }}
+    {{/* Page data for gophish.js. A JSON block is never executed, so it is
+         allowed by the Content-Security-Policy (script-src 'self'), unlike
+         inline script. modify_objects mirrors the server-side
+         PermissionModifyObjects check; it only hides controls - the API
+         enforces the permission in EnforceViewOnly regardless. */}}
+    <script type="application/json" id="page-data">
+    {
+        {{- if .User}}
+        "user": {
+            "api_key": {{ .User.ApiKey }},
+            "username": {{ .User.Username }},
+            "team": {{ .User.Team.Name }},
+            "modify_objects": {{ .ModifyObjects }}
+        },
+        {{- end}}
+        "csrf_token": {{ if .Token }}{{ .Token }}{{ else }}null{{ end }}
     }
-    {{end}}
-    {{if .Token}}
-        var csrf_token = {{.Token}}
-    {{end}}
     </script>
 </head>
 

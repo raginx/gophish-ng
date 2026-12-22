@@ -12,20 +12,23 @@
 
     <link href="/css/dist/gophish.css" rel="stylesheet" type="text/css">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-    <script>
-        {{if .User}}
-        var user = {
-            api_key: {{ .User.ApiKey }},
-            username: {{ .User.Username }},
-            team: {{ .User.Team.Name }}
-        }
-        {{end}}
-        // The campaign this standalone report is scoped to, injected by the
-        // server so the JS doesn't have to parse it out of the URL.
-        var campaignId = {{ .CampaignID }}
-        // Build version, shown in the audit header so the report records which
-        // Gophish produced it.
-        var gophishVersion = {{ .Version }}
+    {{/* Page data for gophish.js / campaign_report.js, as a non-executable
+         JSON block so it is allowed by the Content-Security-Policy.
+         campaign_id: the campaign this standalone report is scoped to, so the
+         JS doesn't have to parse it out of the URL. version: shown in the
+         audit header so the report records which Gophish produced it. */}}
+    <script type="application/json" id="page-data">
+    {
+        {{- if .User}}
+        "user": {
+            "api_key": {{ .User.ApiKey }},
+            "username": {{ .User.Username }},
+            "team": {{ .User.Team.Name }}
+        },
+        {{- end}}
+        "campaign_id": {{ .CampaignID }},
+        "version": {{ .Version }}
+    }
     </script>
 
     <style>
@@ -141,7 +144,7 @@
                     <div class="d-flex flex-wrap gap-3 text-muted" id="report-meta"></div>
                 </div>
                 <div class="no-print">
-                    <button type="button" class="btn btn-primary" onclick="window.print()">
+                    <button type="button" class="btn btn-primary" id="print_button">
                         <i class="fa fa-print"></i> Print / PDF
                     </button>
                 </div>

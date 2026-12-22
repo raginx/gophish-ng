@@ -164,6 +164,16 @@ function loadPages() {
 }
 
 $(document).ready(function () {
+    // Event handlers are bound here instead of inline onclick attributes,
+    // which the Content-Security-Policy does not allow.
+    $("#exportContentPackButton").on("click", exportContentPack)
+    $("#importContentPackSubmit").on("click", importContentPack)
+    $("#selectAllTemplates").on("click", function () {
+        toggleSelectAll(this, '.template-select')
+    })
+    $("#selectAllPages").on("click", function () {
+        toggleSelectAll(this, '.page-select')
+    })
     loadTemplates()
     loadPages()
 })

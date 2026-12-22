@@ -224,13 +224,13 @@ function load() {
                         renderTagChips(profile.tags),
                         escapeHtml(profile.interface_type),
                         moment(profile.modified_date).format('MMM D, YYYY h:mm a'),
-                        (canModifyObjects() ? "<div class='pull-right'><span data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal'><button class='btn btn-sm btn-primary' data-bs-toggle='tooltip' data-bs-placement='left' title='Edit Profile' onclick='edit(" + i + ")'>\
+                        (canModifyObjects() ? "<div class='pull-right'><span data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal'><button class='btn btn-sm btn-primary edit_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Edit Profile'>\
                     <i class='fa fa-pencil'></i>\
                     </button></span>\
-		    <span data-bs-toggle='modal' data-bs-target='#modal'><button class='btn btn-sm btn-primary' data-bs-toggle='tooltip' data-bs-placement='left' title='Copy Profile' onclick='copy(" + i + ")'>\
+		    <span data-bs-toggle='modal' data-bs-target='#modal'><button class='btn btn-sm btn-primary copy_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Copy Profile'>\
                     <i class='fa fa-copy'></i>\
                     </button></span>\
-                    <button class='btn btn-sm btn-danger' data-bs-toggle='tooltip' data-bs-placement='left' title='Delete Profile' onclick='deleteProfile(" + i + ", this)'>\
+                    <button class='btn btn-sm btn-danger delete_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Delete Profile'>\
                     <i class='fa fa-trash-o'></i>\
                     </button></div>" : "")
                     ])
@@ -322,6 +322,21 @@ $(document).ready(function () {
     });
     $('#modal').on('hidden.bs.modal', function (event) {
         dismiss()
+    });
+    // Event handlers are bound here instead of inline onclick attributes,
+    // which the Content-Security-Policy does not allow.
+    $("#new_button").on("click", function () {
+        edit(-1)
+    });
+    $("#sendTestModalSubmit").on("click", sendTestEmail);
+    $("#profileTable").on("click", ".edit_button", function () {
+        edit($(this).data("idx"))
+    });
+    $("#profileTable").on("click", ".copy_button", function () {
+        copy($(this).data("idx"))
+    });
+    $("#profileTable").on("click", ".delete_button", function () {
+        deleteProfile($(this).data("idx"), this)
     });
     $("#openSendTestEmailModal").on("click", function (event) {
         event.preventDefault();

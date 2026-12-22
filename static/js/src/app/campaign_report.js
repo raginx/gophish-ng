@@ -2,8 +2,10 @@
 // It pulls the campaign's aggregated, PII-free metrics and descriptive context
 // from the report endpoint, then renders the audit header, data-protection
 // statement, funnel tiles, engagement timeline, and time-to-engage table. The
-// campaign id and build version are injected by the server as the globals
-// `campaignId` and `gophishVersion`.
+// campaign id and build version are injected by the server into the page-data
+// JSON block, which gophish.js parses into `pageData`.
+var campaignId = pageData.campaign_id
+var gophishVersion = pageData.version
 
 // formatPct turns a fraction in [0, 1] into a one-decimal percentage.
 function formatPct(fraction) {
@@ -368,6 +370,10 @@ function renderTiming(timing) {
 }
 
 $(document).ready(function () {
+    // Bound here instead of an inline onclick, which the CSP does not allow.
+    $("#print_button").on("click", function () {
+        window.print()
+    })
     api.campaignId.reportData(campaignId).done(function (report) {
         var generatedAt = moment()
 

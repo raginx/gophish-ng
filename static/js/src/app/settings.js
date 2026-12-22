@@ -1,5 +1,8 @@
 $(document).ready(function () {
     initTooltips();
+    $("#api_key").on("click", function () {
+        this.select()
+    });
     $("#apiResetForm").submit(function (e) {
         api.reset()
             .done(function (response) {

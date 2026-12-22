@@ -1,3 +1,13 @@
+// Server-rendered page data (see the #page-data block in base.html and
+// campaign_report.html). It is delivered as JSON instead of an inline script
+// so the Content-Security-Policy can forbid inline scripts entirely.
+var pageData = (function () {
+    var el = document.getElementById("page-data")
+    return el ? JSON.parse(el.textContent) : {}
+})()
+var user = pageData.user
+var csrf_token = pageData.csrf_token
+
 // flashHtml builds an alert box for the flash helpers below. The message is
 // always treated as plain text and escaped, so callers must not pass HTML.
 function flashHtml(kind, icon, message) {

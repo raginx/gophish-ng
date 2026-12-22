@@ -350,6 +350,19 @@ $(document).ready(function () {
     $('#modal').on('hidden.bs.modal', function (event) {
         dismiss()
     });
+    // Event handlers are bound here instead of inline onclick attributes,
+    // which the Content-Security-Policy does not allow.
+    $("#new_button").on("click", function () {
+        edit('new')
+    });
+    $("#launchButton").on("click", launch);
+    $("#sendTestModalSubmit").on("click", sendTestEmail);
+    $("#campaignTable, #campaignTableArchive").on("click", ".copy_button", function () {
+        copy($(this).data("idx"))
+    });
+    $("#campaignTable, #campaignTableArchive").on("click", ".delete_button", function () {
+        deleteCampaign($(this).data("idx"), this)
+    });
     api.campaigns.summary()
         .done(function (data) {
             campaigns = data.campaigns
@@ -406,10 +419,10 @@ $(document).ready(function () {
                         "<div class='pull-right'><a class='btn btn-sm btn-primary' href='/campaigns/" + campaign.id + "' data-bs-toggle='tooltip' data-bs-placement='left' title='View Results'>\
                     <i class='fa fa-bar-chart'></i>\
                     </a>" + (canModifyObjects() ? "\
-            <span data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal'><button class='btn btn-sm btn-primary' data-bs-toggle='tooltip' data-bs-placement='left' title='Copy Campaign' onclick='copy(" + i + ")'>\
+            <span data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal'><button class='btn btn-sm btn-primary copy_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Copy Campaign'>\
                     <i class='fa fa-copy'></i>\
                     </button></span>\
-                    <button class='btn btn-sm btn-danger' onclick='deleteCampaign(" + i + ", this)' data-bs-toggle='tooltip' data-bs-placement='left' title='Delete Campaign'>\
+                    <button class='btn btn-sm btn-danger delete_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Delete Campaign'>\
                     <i class='fa fa-trash-o'></i>\
                     </button>" : "") + "</div>"
                     ]

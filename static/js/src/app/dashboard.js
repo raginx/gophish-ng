@@ -291,6 +291,11 @@ $(window).on('resize', function () {
 })
 
 $(document).ready(function () {
+    // Event handlers are bound here instead of inline onclick attributes,
+    // which the Content-Security-Policy does not allow.
+    $("#campaignTable").on("click", ".delete_button", function () {
+        deleteCampaign($(this).data("idx"), this)
+    });
     api.campaigns.summary()
         .done(function (data) {
             $("#loading").hide()
@@ -354,7 +359,7 @@ $(document).ready(function () {
                         "<div class='pull-right'><a class='btn btn-sm btn-primary' href='/campaigns/" + campaign.id + "' data-bs-toggle='tooltip' data-bs-placement='left' title='View Results'>\
                     <i class='fa fa-bar-chart'></i>\
                     </a>" + (canModifyObjects() ? "\
-                    <button class='btn btn-sm btn-danger' onclick='deleteCampaign(" + i + ", this)' data-bs-toggle='tooltip' data-bs-placement='left' title='Delete Campaign'>\
+                    <button class='btn btn-sm btn-danger delete_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Delete Campaign'>\
                     <i class='fa fa-trash-o'></i>\
                     </button>" : "") + "</div>"
                     ])

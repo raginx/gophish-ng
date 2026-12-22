@@ -335,13 +335,13 @@ function load() {
                         escapeHtml(template.name),
                         renderTagChips(template.tags),
                         moment(template.modified_date).format('MMM D, YYYY h:mm a'),
-                        (canModifyObjects() ? "<div class='pull-right'><span data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal'><button class='btn btn-sm btn-primary' data-bs-toggle='tooltip' data-bs-placement='left' title='Edit Template' onclick='edit(" + i + ")'>\
+                        (canModifyObjects() ? "<div class='pull-right'><span data-bs-toggle='modal' data-bs-backdrop='static' data-bs-target='#modal'><button class='btn btn-sm btn-primary edit_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Edit Template'>\
                     <i class='fa fa-pencil'></i>\
                     </button></span>\
-		    <span data-bs-toggle='modal' data-bs-target='#modal'><button class='btn btn-sm btn-primary' data-bs-toggle='tooltip' data-bs-placement='left' title='Copy Template' onclick='copy(" + i + ")'>\
+		    <span data-bs-toggle='modal' data-bs-target='#modal'><button class='btn btn-sm btn-primary copy_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Copy Template'>\
                     <i class='fa fa-copy'></i>\
                     </button></span>\
-                    <button class='btn btn-sm btn-danger' data-bs-toggle='tooltip' data-bs-placement='left' title='Delete Template' onclick='deleteTemplate(" + i + ", this)'>\
+                    <button class='btn btn-sm btn-danger delete_button' data-idx='" + i + "' data-bs-toggle='tooltip' data-bs-placement='left' title='Delete Template'>\
                     <i class='fa fa-trash-o'></i>\
                     </button></div>" : "")
                     ])
@@ -406,6 +406,24 @@ $(document).ready(function () {
     });
     $('#modal').on('hidden.bs.modal', function (event) {
         dismiss()
+    });
+    // Event handlers are bound here instead of inline onclick attributes,
+    // which the Content-Security-Policy does not allow.
+    $("#new_button").on("click", function () {
+        edit(-1)
+    });
+    $("#attachmentUpload").on("change", function () {
+        attach(this.files)
+    });
+    $("#importEmailSubmit").on("click", importEmail);
+    $("#templateTable").on("click", ".edit_button", function () {
+        edit($(this).data("idx"))
+    });
+    $("#templateTable").on("click", ".copy_button", function () {
+        copy($(this).data("idx"))
+    });
+    $("#templateTable").on("click", ".delete_button", function () {
+        deleteTemplate($(this).data("idx"), this)
     });
     $("#importEmailModal").on('hidden.bs.modal', function (event) {
         $("#email_content").val("")

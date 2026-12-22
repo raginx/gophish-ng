@@ -24,7 +24,7 @@
                     <i class="fa fa-arrow-circle-o-left fa-lg"></i> Back
                 </a>
                 <button type="button" id="report_button" class="btn btn-primary" data-bs-toggle="tooltip"
-                    title="Open a printable, aggregate report for this campaign" onclick="openReport()">
+                    title="Open a printable, aggregate report for this campaign">
                     <i class="fa fa-file-text-o"></i> Report
                 </button>
                 <button type="button" id="phish_scale_button" class="btn btn-primary"
@@ -40,10 +40,10 @@
                     </button>
                     <ul class="dropdown-menu" aria-labelledby="exportButton">
                         <li>
-                            <a class="dropdown-item" href="#" onclick="exportAsCSV('results')">Results</a>
+                            <a class="dropdown-item" href="#" id="export_results_csv">Results</a>
                         </li>
                         <li>
-                            <a class="dropdown-item" href="#" onclick="exportAsCSV('events')">Raw Events</a>
+                            <a class="dropdown-item" href="#" id="export_events_csv">Raw Events</a>
                         </li>
                     </ul>
                 </div>
@@ -51,19 +51,18 @@
             <!-- Lifecycle + danger actions, right-aligned -->
             <div class="d-flex flex-wrap gap-2 align-items-center ms-md-auto">
                 {{if .ModifyObjects}}
-                <button id="complete_button" type="button" class="btn btn-blue" data-bs-toggle="tooltip" onclick="completeCampaign()">
+                <button id="complete_button" type="button" class="btn btn-blue" data-bs-toggle="tooltip">
                     <i class="fa fa-flag-checkered"></i> Complete
                 </button>
-                <button id="resend_failed_button" type="button" class="btn btn-warning" style="display:none" data-bs-toggle="tooltip" onclick="resend_all_failed(campaign.id)">
+                <button id="resend_failed_button" type="button" class="btn btn-warning" style="display:none" data-bs-toggle="tooltip">
                     <i class="fa fa-repeat"></i> Resend Failed
                 </button>
                 <button id="scrub_button" type="button" class="btn btn-blue" data-bs-toggle="tooltip"
-                    title="Permanently remove recipient names, email addresses, IPs and submitted data, keeping only aggregate results. This cannot be undone."
-                    onclick="scrubCampaign()">
+                    title="Permanently remove recipient names, email addresses, IPs and submitted data, keeping only aggregate results. This cannot be undone.">
                     <i class="fa fa-user-secret"></i> Anonymize
                 </button>
                 {{end}}
-                <button id="refresh_btn" type="button" class="btn btn-blue" data-bs-toggle="tooltip" onclick="refresh()">
+                <button id="refresh_btn" type="button" class="btn btn-blue" data-bs-toggle="tooltip">
                     <i class="fa fa-refresh fa-lg"></i> Refresh
                 </button>
                 <span id="refresh_message">
@@ -71,7 +70,7 @@
                 </span>
                 {{if .ModifyObjects}}
                 <div class="vr d-none d-md-block"></div>
-                <button type="button" class="btn btn-danger" data-bs-toggle="tooltip" onclick="deleteCampaign()">
+                <button type="button" id="delete_button" class="btn btn-danger" data-bs-toggle="tooltip">
                     <i class="fa fa-trash-o fa-lg"></i> Delete
                 </button>
                 {{end}}
@@ -295,7 +294,7 @@
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                     {{if .ModifyObjects}}
-                    <button type="button" id="ps_save_button" class="btn btn-primary" onclick="savePhishScale()">
+                    <button type="button" id="ps_save_button" class="btn btn-primary">
                         <i class="fa fa-save"></i> Save assessment
                     </button>
                     {{end}}

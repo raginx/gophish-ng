@@ -195,13 +195,42 @@ func RequirePermission(perm string) func(http.Handler) http.HandlerFunc {
 	}
 }
 
+// adminCSP is the Content-Security-Policy for the admin server.
+//
+// Scripts may only come from our own origin: no inline scripts, no inline
+// event handlers, no eval. This is the part that matters against XSS - an
+// injected <script> or onerror= attribute is not executed.
+//
+// The other directives are deliberately looser, because the template and
+// landing page previews render user-supplied HTML in a sandboxed srcdoc
+// iframe, which inherits this policy. Phishing templates routinely carry
+// inline styles and load images, stylesheets and fonts from external hosts;
+// restricting those would break the previews. Scripts inside the previews
+// are blocked by both this policy and the iframe sandbox.
+var adminCSP = strings.Join([]string{
+	"default-src 'self'",
+	"script-src 'self'",
+	"style-src 'self' 'unsafe-inline' https:",
+	"img-src 'self' data: blob: https: http:",
+	"font-src 'self' data: https:",
+	"connect-src 'self'",
+	"frame-src 'self'",
+	"object-src 'none'",
+	"base-uri 'self'",
+	"form-action 'self'",
+	"frame-ancestors 'none'",
+}, "; ")
+
 // ApplySecurityHeaders applies various security headers according to best-
 // practices.
 func ApplySecurityHeaders(next http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		csp := "frame-ancestors 'none';"
-		w.Header().Set("Content-Security-Policy", csp)
+		w.Header().Set("Content-Security-Policy", adminCSP)
 		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// Links out of the admin panel (docs, research references) must not
+		// leak campaign or object URLs to external sites.
+		w.Header().Set("Referrer-Policy", "same-origin")
 		next.ServeHTTP(w, r)
 	}
 }

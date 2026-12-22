@@ -3,7 +3,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h1 class="page-header mb-0">Content Packs</h1>
         <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-secondary" id="exportContentPackButton" onclick="exportContentPack()" disabled><i class="fa fa-download"></i> Export Selected</button>
+            <button type="button" class="btn btn-outline-secondary" id="exportContentPackButton" disabled><i class="fa fa-download"></i> Export Selected</button>
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-backdrop="static" data-bs-target="#importContentPackModal"><i class="fa fa-upload"></i> Import Content Pack</button>
         </div>
     </div>
@@ -20,7 +20,7 @@
             <table id="templateTable" class="table" style="display:none;">
                 <thead>
                     <tr>
-                        <th class="col-md-1 no-sort"><input type="checkbox" id="selectAllTemplates" onclick="toggleSelectAll(this, '.template-select')"></th>
+                        <th class="col-md-1 no-sort"><input type="checkbox" id="selectAllTemplates"></th>
                         <th>Name</th>
                         <th>Modified Date</th>
                     </tr>
@@ -41,7 +41,7 @@
             <table id="pagesTable" class="table" style="display:none;">
                 <thead>
                     <tr>
-                        <th class="col-md-1 no-sort"><input type="checkbox" id="selectAllPages" onclick="toggleSelectAll(this, '.page-select')"></th>
+                        <th class="col-md-1 no-sort"><input type="checkbox" id="selectAllPages"></th>
                         <th>Name</th>
                         <th>Last Modified Date</th>
                     </tr>
@@ -71,7 +71,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" data-bs-dismiss="modal" class="btn btn-secondary">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="importContentPack()">Import</button>
+                <button type="button" class="btn btn-primary" id="importContentPackSubmit">Import</button>
             </div>
         </div>
     </div>

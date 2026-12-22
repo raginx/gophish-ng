@@ -3,7 +3,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h1 class="page-header mb-0">Sending Profiles</h1>
         {{if .ModifyObjects}}
-        <button type="button" class="btn btn-primary" onclick="edit(-1)" data-bs-toggle="modal" data-bs-backdrop="static"
+        <button type="button" id="new_button" class="btn btn-primary" data-bs-toggle="modal" data-bs-backdrop="static"
             data-bs-target="#modal"><i class="fa fa-plus"></i> New Profile</button>
         {{end}}
     </div>
@@ -42,7 +42,7 @@
             <!-- New Template Modal -->
             <div class="modal-header">
                 <h4 class="modal-title" id="profileModalLabel">New Sending Profile</h4>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="dismiss()"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="row" id="modal.flashes"></div>
@@ -106,7 +106,7 @@
                 </form>
             </div>
             <div class="modal-footer">
-                <button type="button" data-bs-dismiss="modal" class="btn btn-secondary" onclick="dismiss()">Cancel</button>
+                <button type="button" data-bs-dismiss="modal" class="btn btn-secondary">Cancel</button>
                 <button type="button" class="btn btn-primary" id="modalSubmit">Save Profile</button>
             </div>
         </div>
@@ -144,7 +144,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" data-bs-dismiss="modal" class="btn btn-secondary">Cancel</button>
-                <button type="button" class="btn btn-primary" id="sendTestModalSubmit" onclick="sendTestEmail()"><i
+                <button type="button" class="btn btn-primary" id="sendTestModalSubmit"><i
                         class="fa fa-envelope"></i> Send</button>
             </div>
         </div>

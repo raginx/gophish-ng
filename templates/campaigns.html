@@ -3,8 +3,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h1 class="page-header mb-0">Campaigns</h1>
         {{if .ModifyObjects}}
-        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-backdrop="static" data-bs-target="#modal"
-            onclick="edit('new')">
+        <button type="button" id="new_button" class="btn btn-primary" data-bs-toggle="modal" data-bs-backdrop="static" data-bs-target="#modal">
             <i class="fa fa-plus"></i> New Campaign</button>
         {{end}}
     </div>
@@ -82,7 +81,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h4 class="modal-title" id="campaignModalLabel">New Campaign</h4>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="dismiss()"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body" id="modal_body">
                 <div class="row" id="modal.flashes"></div>
@@ -141,8 +140,8 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="dismiss()">Close</button>
-                <button type="button" id="launchButton" class="btn btn-primary" onclick="launch()">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" id="launchButton" class="btn btn-primary">
                     <i class="fa fa-rocket"></i> Launch Campaign</button>
             </div>
         </div>
@@ -180,7 +179,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" data-bs-dismiss="modal" class="btn btn-secondary">Cancel</button>
-                <button type="button" class="btn btn-primary" id="sendTestModalSubmit" onclick="sendTestEmail()">
+                <button type="button" class="btn btn-primary" id="sendTestModalSubmit">
                     <i class="fa fa-envelope"></i> Send</button>
             </div>
         </div>
