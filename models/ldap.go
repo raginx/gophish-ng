@@ -966,6 +966,59 @@ func createIsolatedTarget(tx *gorm.DB, r BaseRecipient, gid int64) (int64, error
 	return t.Id, nil
 }
 
+// managedByConnection is a SQL condition on group_targets that is true when
+// the row's group is LDAP-managed through a given connection. It takes the
+// connection id as its single argument.
+const managedByConnection = "EXISTS (SELECT 1 FROM ldap_group_sync WHERE ldap_group_sync.group_id = group_targets.group_id AND ldap_group_sync.connection_id = ?)"
+
+// targetSharedOutsideConnection reports whether a target row is a member of
+// any group that is not LDAP-managed through the given connection: a manual
+// group, or a group managed through a different connection, in any team.
+//
+// insertTargetIntoGroup no longer reuses identity-bound rows, so this is only
+// true for rows that were shared before that rule existed.
+func targetSharedOutsideConnection(tx *gorm.DB, targetID, connectionID int64) (bool, error) {
+	var n int64
+	err := tx.Model(&GroupTarget{}).
+		Where("target_id = ?", targetID).
+		Where("NOT "+managedByConnection, connectionID).
+		Count(&n).Error
+	return n > 0, err
+}
+
+// splitSharedIdentityTarget gives a directory object its own target row when
+// the row it is bound to is also used outside its connection. It creates a
+// new target with the directory's current attributes, rebinds the identity to
+// it, and moves the memberships of this connection's managed groups to the
+// new row. The old row is left untouched, so the other groups keep the
+// values they had. It returns the new target id.
+func splitSharedIdentityTarget(tx *gorm.DB, connectionID int64, directoryID string, oldID int64, r BaseRecipient) (int64, error) {
+	if _, err := mail.ParseAddress(r.Email); err != nil {
+		return 0, err
+	}
+	t := Target{BaseRecipient: r}
+	if err := tx.Create(&t).Error; err != nil {
+		return 0, err
+	}
+	err := tx.Model(&LDAPTargetIdentity{}).
+		Where("connection_id=? and directory_id=?", connectionID, directoryID).
+		Updates(map[string]interface{}{
+			"target_id":     t.Id,
+			"modified_date": time.Now().UTC(),
+		}).Error
+	if err != nil {
+		return 0, err
+	}
+	err = tx.Model(&GroupTarget{}).
+		Where("target_id = ?", oldID).
+		Where(managedByConnection, connectionID).
+		Update("target_id", t.Id).Error
+	if err != nil {
+		return 0, err
+	}
+	return t.Id, nil
+}
+
 // ReconcileGroupTargetsWithIdentity brings an LDAP-managed group's membership
 // in line with the desired directory set, using connection-scoped stable
 // identity when available and falling back to email keying otherwise.
@@ -973,9 +1026,12 @@ func createIsolatedTarget(tx *gorm.DB, r BaseRecipient, gid int64) (int64, error
 // Matching rules (per the approved identity model):
 //   - Entry WITH a directory id: match by (connectionID, directory_id) via the
 //     identity table. If bound, reuse that exact target and update its
-//     attributes (incl. email). If unbound, create a brand-new isolated target
-//     and record the identity binding - never reuse a target by email, so two
-//     connections sharing an email are never merged.
+//     attributes (incl. email) - unless that row is also used by a group
+//     outside this connection, in which case the object gets a new row of
+//     its own and the other groups keep theirs unchanged. If unbound, create
+//     a brand-new isolated target and record the identity binding - never
+//     reuse a target by email, so two connections sharing an email are never
+//     merged.
 //   - Entry WITHOUT a directory id: fall back to the email-keyed behavior of
 //     ReconcileGroupTargets (current semantics; generic LDAP stays usable).
 //
@@ -1017,6 +1073,9 @@ func ReconcileGroupTargetsWithIdentity(groupID, teamID, connectionID int64, desi
 		// Resolve each identity-keyed desired entry to a concrete target id,
 		// and track which target ids should remain members this run.
 		keep := make(map[int64]bool)
+		// Target ids whose membership in this group was moved to a new row
+		// by splitSharedIdentityTarget; they are neither kept nor removed.
+		moved := make(map[int64]bool)
 
 		for dirID, d := range identityDesired {
 			targetID, bound, gerr := getIdentityTarget(tx, connectionID, dirID)
@@ -1024,6 +1083,30 @@ func ReconcileGroupTargetsWithIdentity(groupID, teamID, connectionID int64, desi
 				return gerr
 			}
 			if bound {
+				shared, serr := targetSharedOutsideConnection(tx, targetID, connectionID)
+				if serr != nil {
+					return serr
+				}
+				if shared {
+					// The row is also used by a group this connection does
+					// not manage. Updating it in place would change that
+					// group's target, so move this object to its own row.
+					newID, nerr := splitSharedIdentityTarget(tx, connectionID, dirID, targetID, d.BaseRecipient)
+					if nerr != nil {
+						return nerr
+					}
+					if _, isMember := existingByID[targetID]; isMember {
+						moved[targetID] = true
+						res.Updated++
+					} else {
+						if cerr := tx.Create(&GroupTarget{GroupId: g.Id, TargetId: newID}).Error; cerr != nil {
+							return cerr
+						}
+						res.Added++
+					}
+					keep[newID] = true
+					continue
+				}
 				// Known directory object: update its attributes in place.
 				if uerr := updateTargetRecipient(tx, targetID, d.BaseRecipient); uerr != nil {
 					return uerr
@@ -1077,7 +1160,7 @@ func ReconcileGroupTargetsWithIdentity(groupID, teamID, connectionID int64, desi
 		// Remove memberships for existing targets not kept this run. Only the
 		// join row is deleted; target + identity rows persist.
 		for _, t := range existing {
-			if keep[t.Id] {
+			if keep[t.Id] || moved[t.Id] {
 				continue
 			}
 			if derr := tx.Where("group_id=? and target_id=?", g.Id, t.Id).Delete(&GroupTarget{}).Error; derr != nil {

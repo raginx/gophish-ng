@@ -352,7 +352,13 @@ func insertTargetIntoGroup(tx *gorm.DB, t Target, gid int64) error {
 		}).Error("Invalid email")
 		return err
 	}
-	err := tx.Where(t).FirstOrCreate(&t).Error
+	// Reuse an existing target with the same values, except one bound to an
+	// LDAP directory identity. LDAP sync updates those rows in place
+	// (including the email), so sharing one with another group would let a
+	// directory change rewrite that group's target.
+	err := tx.Where(t).
+		Where("NOT EXISTS (SELECT 1 FROM ldap_target_identity WHERE ldap_target_identity.target_id = targets.id)").
+		FirstOrCreate(&t).Error
 	if err != nil {
 		log.WithFields(logrus.Fields{
 			"email": t.Email,

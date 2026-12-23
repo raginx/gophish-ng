@@ -1063,3 +1063,178 @@ func (s *ModelsSuite) TestLDAPConnectionSummaryOmitsSensitiveFields(c *check.C) 
 	c.Assert(err, check.Equals, nil)
 	c.Assert(len(other), check.Equals, 0)
 }
+
+// --- Review fix: LDAP-synced targets must not share rows with other groups --
+
+// manualGroupWith creates a manually managed group with one target.
+func (s *ModelsSuite) manualGroupWith(c *check.C, name string, r BaseRecipient) *Group {
+	g := &Group{Name: name, UserId: 1, Targets: []Target{{BaseRecipient: r}}}
+	c.Assert(PostGroup(g), check.Equals, nil)
+	return g
+}
+
+// identityTargetID returns the target id bound to (connID, dirID).
+func (s *ModelsSuite) identityTargetID(c *check.C, connID int64, dirID string) int64 {
+	var ident LDAPTargetIdentity
+	c.Assert(db.Where("connection_id=? and directory_id=?", connID, dirID).First(&ident).Error, check.Equals, nil)
+	return ident.TargetId
+}
+
+// A manual group that later receives a target identical to an LDAP-synced
+// one must get its own row, so a directory change never reaches it.
+func (s *ModelsSuite) TestManualGroupDoesNotReuseIdentityTarget(c *check.C) {
+	connID, gid := s.setupIdentityGroup(c, "Shared LDAP")
+	who := BaseRecipient{Email: "ann@example.com", FirstName: "Ann", LastName: "Smith", Position: "Analyst"}
+
+	_, err := ReconcileGroupTargetsWithIdentity(gid, ldapTeamID, connID, []DirectoryTarget{
+		dt("guid-1", who.Email, who.FirstName, who.LastName, who.Position),
+	})
+	c.Assert(err, check.Equals, nil)
+	synced, ok := s.memberByEmail(c, gid, who.Email)
+	c.Assert(ok, check.Equals, true)
+
+	manual := s.manualGroupWith(c, "Shared Manual", who)
+	mine, ok := s.memberByEmail(c, manual.Id, who.Email)
+	c.Assert(ok, check.Equals, true)
+	c.Assert(mine.Id != synced.Id, check.Equals, true)
+
+	// The address changes in the directory.
+	r, err := ReconcileGroupTargetsWithIdentity(gid, ldapTeamID, connID, []DirectoryTarget{
+		dt("guid-1", "ann.new@example.com", "Anne", who.LastName, "Manager"),
+	})
+	c.Assert(err, check.Equals, nil)
+	c.Assert(r.Updated, check.Equals, 1)
+
+	// The synced group follows the directory, on the same row as before.
+	after, ok := s.memberByEmail(c, gid, "ann.new@example.com")
+	c.Assert(ok, check.Equals, true)
+	c.Assert(after.Id, check.Equals, synced.Id)
+
+	// The manual group is untouched.
+	still, ok := s.memberByEmail(c, manual.Id, who.Email)
+	c.Assert(ok, check.Equals, true)
+	c.Assert(still.Id, check.Equals, mine.Id)
+	c.Assert(still.FirstName, check.Equals, "Ann")
+	c.Assert(still.Position, check.Equals, "Analyst")
+}
+
+// Adding the same person to an existing manual group through PutGroup must
+// not pick up the identity-bound row either.
+func (s *ModelsSuite) TestPutGroupDoesNotReuseIdentityTarget(c *check.C) {
+	connID, gid := s.setupIdentityGroup(c, "Put LDAP")
+	who := BaseRecipient{Email: "put@example.com", FirstName: "Pat", LastName: "Lee", Position: "Dev"}
+	_, err := ReconcileGroupTargetsWithIdentity(gid, ldapTeamID, connID, []DirectoryTarget{
+		dt("guid-put", who.Email, who.FirstName, who.LastName, who.Position),
+	})
+	c.Assert(err, check.Equals, nil)
+	synced, _ := s.memberByEmail(c, gid, who.Email)
+
+	manual := s.manualGroupWith(c, "Put Manual", BaseRecipient{Email: "other@example.com", FirstName: "O", LastName: "T"})
+	manual.Targets = append(manual.Targets, Target{BaseRecipient: who})
+	c.Assert(PutGroup(manual), check.Equals, nil)
+
+	mine, ok := s.memberByEmail(c, manual.Id, who.Email)
+	c.Assert(ok, check.Equals, true)
+	c.Assert(mine.Id != synced.Id, check.Equals, true)
+}
+
+// Manual groups keep sharing identical targets with each other, as before.
+func (s *ModelsSuite) TestManualGroupsStillShareTargets(c *check.C) {
+	who := BaseRecipient{Email: "both@example.com", FirstName: "Bo", LastName: "Th", Position: "QA"}
+	g1 := s.manualGroupWith(c, "Manual One", who)
+	g2 := s.manualGroupWith(c, "Manual Two", who)
+	t1, _ := s.memberByEmail(c, g1.Id, who.Email)
+	t2, _ := s.memberByEmail(c, g2.Id, who.Email)
+	c.Assert(t1.Id, check.Equals, t2.Id)
+}
+
+// A row that is already shared with a manual group (data from before the
+// reuse rule) is split on the next sync: the directory object moves to a new
+// row and the manual group keeps the old one unchanged, even in another team.
+func (s *ModelsSuite) TestSyncSplitsTargetSharedWithManualGroup(c *check.C) {
+	conn := s.newADConnection()
+	c.Assert(PostLDAPConnection(conn), check.Equals, nil)
+	g1 := &Group{Name: "Split One", UserId: 1}
+	c.Assert(PostLDAPManagedGroup(g1, adSync(conn.Id)), check.Equals, nil)
+	g2 := &Group{Name: "Split Two", UserId: 1}
+	c.Assert(PostLDAPManagedGroup(g2, adSync(conn.Id)), check.Equals, nil)
+
+	member := dt("guid-s", "sam@example.com", "Sam", "Roe", "Clerk")
+	for _, gid := range []int64{g1.Id, g2.Id} {
+		_, err := ReconcileGroupTargetsWithIdentity(gid, ldapTeamID, conn.Id, []DirectoryTarget{member})
+		c.Assert(err, check.Equals, nil)
+	}
+	oldID := s.identityTargetID(c, conn.Id, "guid-s")
+
+	// A manual group in another team that shares the identity-bound row.
+	manual := s.manualGroupWith(c, "Split Manual", BaseRecipient{Email: "placeholder@example.com"})
+	c.Assert(db.Model(&Group{}).Where("id=?", manual.Id).Update("team_id", ldapTeamID+41).Error, check.Equals, nil)
+	c.Assert(db.Where("group_id=?", manual.Id).Delete(&GroupTarget{}).Error, check.Equals, nil)
+	c.Assert(db.Create(&GroupTarget{GroupId: manual.Id, TargetId: oldID}).Error, check.Equals, nil)
+
+	changed := dt("guid-s", "sam.roe@example.com", "Samuel", "Roe", "Lead")
+	r, err := ReconcileGroupTargetsWithIdentity(g1.Id, ldapTeamID, conn.Id, []DirectoryTarget{changed})
+	c.Assert(err, check.Equals, nil)
+	c.Assert(r.Updated, check.Equals, 1)
+	c.Assert(r.Added, check.Equals, 0)
+	c.Assert(r.Removed, check.Equals, 0)
+
+	// The identity now points at a new row.
+	newID := s.identityTargetID(c, conn.Id, "guid-s")
+	c.Assert(newID != oldID, check.Equals, true)
+
+	// Both groups managed through this connection moved to the new row.
+	for _, gid := range []int64{g1.Id, g2.Id} {
+		ts, err := GetTargets(gid)
+		c.Assert(err, check.Equals, nil)
+		c.Assert(len(ts), check.Equals, 1)
+		c.Assert(ts[0].Id, check.Equals, newID)
+		c.Assert(ts[0].Email, check.Equals, "sam.roe@example.com")
+		c.Assert(ts[0].FirstName, check.Equals, "Samuel")
+	}
+
+	// The manual group keeps the old row with its old values.
+	ts, err := GetTargets(manual.Id)
+	c.Assert(err, check.Equals, nil)
+	c.Assert(len(ts), check.Equals, 1)
+	c.Assert(ts[0].Id, check.Equals, oldID)
+	c.Assert(ts[0].Email, check.Equals, "sam@example.com")
+	c.Assert(ts[0].FirstName, check.Equals, "Sam")
+	c.Assert(ts[0].Position, check.Equals, "Clerk")
+
+	// The next sync finds nothing shared and updates in place.
+	r, err = ReconcileGroupTargetsWithIdentity(g1.Id, ldapTeamID, conn.Id, []DirectoryTarget{changed})
+	c.Assert(err, check.Equals, nil)
+	c.Assert(r.Updated, check.Equals, 1)
+	c.Assert(s.identityTargetID(c, conn.Id, "guid-s"), check.Equals, newID)
+}
+
+// A shared row is also split when the object re-enters a group it had left.
+func (s *ModelsSuite) TestSyncSplitsSharedTargetOnReentry(c *check.C) {
+	connID, gid := s.setupIdentityGroup(c, "Reentry LDAP")
+	member := dt("guid-r", "rae@example.com", "Rae", "Kim", "Ops")
+	_, err := ReconcileGroupTargetsWithIdentity(gid, ldapTeamID, connID, []DirectoryTarget{member})
+	c.Assert(err, check.Equals, nil)
+	oldID := s.identityTargetID(c, connID, "guid-r")
+
+	// The object leaves the directory group; its row lingers in a manual group.
+	_, err = ReconcileGroupTargetsWithIdentity(gid, ldapTeamID, connID, []DirectoryTarget{})
+	c.Assert(err, check.Equals, nil)
+	manual := s.manualGroupWith(c, "Reentry Manual", BaseRecipient{Email: "placeholder2@example.com"})
+	c.Assert(db.Where("group_id=?", manual.Id).Delete(&GroupTarget{}).Error, check.Equals, nil)
+	c.Assert(db.Create(&GroupTarget{GroupId: manual.Id, TargetId: oldID}).Error, check.Equals, nil)
+
+	r, err := ReconcileGroupTargetsWithIdentity(gid, ldapTeamID, connID, []DirectoryTarget{
+		dt("guid-r", "rae.kim@example.com", "Rae", "Kim", "Ops"),
+	})
+	c.Assert(err, check.Equals, nil)
+	c.Assert(r.Added, check.Equals, 1)
+	c.Assert(r.Removed, check.Equals, 0)
+
+	back, ok := s.memberByEmail(c, gid, "rae.kim@example.com")
+	c.Assert(ok, check.Equals, true)
+	c.Assert(back.Id != oldID, check.Equals, true)
+	kept, ok := s.memberByEmail(c, manual.Id, "rae@example.com")
+	c.Assert(ok, check.Equals, true)
+	c.Assert(kept.Id, check.Equals, oldID)
+}
