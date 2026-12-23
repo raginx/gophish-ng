@@ -1126,3 +1126,82 @@ func TestLDAPSyncsGroupIDFilter(t *testing.T) {
 		t.Fatalf("unfiltered list regressed, got code=%d len=%d", w.Code, len(all))
 	}
 }
+
+// --- Review fixes: method and permission checks on action endpoints --------
+
+// newLDAPAuditor creates a read-only auditor in the admin's team.
+func newLDAPAuditor(t *testing.T, ctx *testContext, name string) models.User {
+	t.Helper()
+	role, err := models.GetRoleBySlug(models.RoleAuditor)
+	if err != nil {
+		t.Fatalf("get auditor role: %v", err)
+	}
+	auditor := models.User{
+		Username: name, Hash: "hash", ApiKey: name + "-key",
+		Role: role, RoleID: role.ID, TeamID: ctx.admin.TeamID,
+	}
+	if err := models.PutUser(&auditor); err != nil {
+		t.Fatalf("create auditor: %v", err)
+	}
+	return auditor
+}
+
+// A sync changes group membership, so only POST may trigger it. GET, PUT and
+// DELETE must be rejected before the mapping is even looked up.
+func TestLDAPGroupSyncRunMethodNotAllowed(t *testing.T) {
+	ctx := setupTest(t)
+	enableSecretKey(ctx)
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		w := doRequest(t, ctx, method, "/api/ldap/syncs/1/sync", ctx.apiKey, nil)
+		if w.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("expected 405 for %s on sync run, got %d: %s", method, w.Code, w.Body.String())
+		}
+	}
+}
+
+// A read-only auditor must not be able to trigger a sync with any method.
+// GET is the regression case: EnforceViewOnly lets GET through, so the route
+// needs its own modify_objects check.
+func TestLDAPGroupSyncRunAuditorForbidden(t *testing.T) {
+	ctx := setupTest(t)
+	enableSecretKey(ctx)
+	auditor := newLDAPAuditor(t, ctx, "ldap-syncrun-auditor")
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		w := doRequest(t, ctx, method, "/api/ldap/syncs/1/sync", auditor.ApiKey, nil)
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 for auditor %s on sync run, got %d: %s", method, w.Code, w.Body.String())
+		}
+	}
+}
+
+// POST by a user with modify_objects still reaches the handler: an unknown
+// mapping id yields 404, not 403 or 405.
+func TestLDAPGroupSyncRunPostReachesHandler(t *testing.T) {
+	ctx := setupTest(t)
+	enableSecretKey(ctx)
+	w := doRequest(t, ctx, http.MethodPost, "/api/ldap/syncs/999999/sync", ctx.apiKey, nil)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for unknown mapping, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// The connection test opens an outbound connection and records its result,
+// so it only accepts POST.
+func TestLDAPConnectionTestMethodNotAllowed(t *testing.T) {
+	ctx := setupTest(t)
+	enableSecretKey(ctx)
+	connID := createTestLDAPConnection(t, ctx)
+	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
+		w := doRequest(t, ctx, method, fmt.Sprintf("/api/ldap/connections/%d/test", connID), ctx.apiKey, nil)
+		if w.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("expected 405 for %s on connection test, got %d: %s", method, w.Code, w.Body.String())
+		}
+	}
+	c, err := models.GetLDAPConnection(connID, ctx.admin.TeamID)
+	if err != nil {
+		t.Fatalf("get connection: %v", err)
+	}
+	if c.LastTestStatus != "" {
+		t.Fatalf("rejected requests must not record a test result, got last_test_status=%q", c.LastTestStatus)
+	}
+}

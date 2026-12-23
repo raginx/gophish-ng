@@ -96,8 +96,13 @@ func (as *Server) LDAPConnection(w http.ResponseWriter, r *http.Request) {
 }
 
 // LDAPConnectionTest binds to the directory to verify the stored connection
-// settings. It never reads or mutates a group.
+// settings. It never reads or mutates a group. It opens an outbound
+// connection and records the result, so it only accepts POST.
 func (as *Server) LDAPConnectionTest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		JSONResponse(w, models.Response{Success: false, Message: "Method not allowed"}, http.StatusMethodNotAllowed)
+		return
+	}
 	teamID := ctx.Get(r, "team_id").(int64)
 	vars := mux.Vars(r)
 	id, _ := strconv.ParseInt(vars["id"], 0, 64)
@@ -323,7 +328,15 @@ func (as *Server) LDAPGroupSync(w http.ResponseWriter, r *http.Request) {
 }
 
 // LDAPGroupSyncRun triggers a manual synchronization for a mapping now.
+//
+// A sync changes group membership, so it only accepts POST. The route also
+// requires modify_objects explicitly: EnforceViewOnly lets GET requests
+// through, and this handler must never run for a read-only user.
 func (as *Server) LDAPGroupSyncRun(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		JSONResponse(w, models.Response{Success: false, Message: "Method not allowed"}, http.StatusMethodNotAllowed)
+		return
+	}
 	teamID := ctx.Get(r, "team_id").(int64)
 	vars := mux.Vars(r)
 	id, _ := strconv.ParseInt(vars["id"], 0, 64)
