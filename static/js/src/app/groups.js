@@ -656,7 +656,7 @@ function renderLastSync(sync) {
         html += '<div class="text-warning"><i class="fa fa-exclamation-triangle"></i> ' + sync.last_sync_skipped +
             ' direct member' + (sync.last_sync_skipped === 1 ? ' was' : 's were') +
             ' not synchronized because the Email attribute (' + escapeHtml(sync.attr_email || "mail") +
-            ') is empty or not a valid address. See Advanced to change the attribute.</div>'
+            ') is empty or not a valid address, or the entry has no readable objectGUID. See Advanced to change the attribute.</div>'
     }
     $("#ldapSyncStatus").html(html)
 }

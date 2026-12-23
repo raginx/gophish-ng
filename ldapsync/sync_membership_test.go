@@ -481,3 +481,29 @@ func TestSyncIdentityReuseAcrossMoveRemoveReadd(t *testing.T) {
 		t.Fatalf("re-added member must reuse target %d, got %d", first.Id, back.Id)
 	}
 }
+
+// A member without a usable objectGUID is skipped, not synchronized by
+// email: an email-keyed target could share its row with a manual group.
+func TestSyncSkipsMembersWithoutUsableGUID(t *testing.T) {
+	conn, g, s := setupSync(t, "NoGUID")
+	noGUID := user(2, "CN=NoGuid,OU=Staff,"+testBaseDN, "noguid@example.com", "No", "Guid")
+	noGUID.guid = nil
+	badGUID := user(3, "CN=BadGuid,OU=Staff,"+testBaseDN, "badguid@example.com", "Bad", "Guid")
+	badGUID.guid = []byte{1, 2, 3}
+	dir := newFakeDir(user(1, "CN=Ann,OU=Staff,"+testBaseDN, "ann@example.com", "Ann", "A"), noGUID, badGUID)
+
+	res, err := syncWith(dir, conn, s)
+	if err != nil {
+		t.Fatalf("sync must not fail on members without a usable objectGUID: %v", err)
+	}
+	if res.Discovered != 3 || res.Added != 1 || res.Skipped != 2 {
+		t.Fatalf("expected discovered=3 added=1 skipped=2, got %+v", res)
+	}
+	got := membersByEmail(t, g.Id)
+	if _, ok := got["ann@example.com"]; !ok || len(got) != 1 {
+		t.Fatalf("expected only ann@example.com, got %v", got)
+	}
+	if st := reloadSync(t, s.Id); st.LastSyncSkipped != 2 || st.LastSyncStatus != "ok" {
+		t.Fatalf("skipped count not persisted: %+v", st)
+	}
+}

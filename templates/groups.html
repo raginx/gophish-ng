@@ -206,7 +206,8 @@
                                 target. The Email attribute must contain the address that campaigns should
                                 send to; if your directory does not fill in <code>mail</code>, another
                                 single-valued attribute such as <code>userPrincipalName</code> can be used.
-                                Members without a valid value in the Email attribute are skipped.</div>
+                                Members without a valid value in the Email attribute, or without a readable
+                                <code>objectGUID</code>, are skipped.</div>
                             <div class="row g-2 mb-2">
                                 <div class="col-md-3">
                                     <label class="form-label" for="ldapAttrEmail">Email attribute</label>

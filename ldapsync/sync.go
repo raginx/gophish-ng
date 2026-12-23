@@ -204,13 +204,19 @@ type DirectoryRead struct {
 	// Members are the discovered members that mapped to a usable recipient.
 	Members []models.DirectoryTarget
 	// Skipped is the number of discovered members NOT mapped because the
-	// configured email attribute was empty or not a valid address.
+	// configured email attribute was empty or not a valid address, or the
+	// entry carried no usable objectGUID.
 	Skipped int
 }
 
 // mapMember converts a member entry into a DirectoryTarget. ok is false when
-// the configured email attribute is empty or not a valid address - the entry
-// is counted as skipped rather than failing the whole synchronization.
+// the configured email attribute is empty or not a valid address, or when the
+// entry has no usable objectGUID - the entry is counted as skipped rather
+// than failing the whole synchronization.
+//
+// A member without a stable identity is skipped instead of being synchronized
+// by email: an email-keyed target can share its row with a manually managed
+// group, and a later directory change would then alter that group's target.
 func mapMember(e *ldapv3.Entry, s *models.LDAPGroupSync) (models.DirectoryTarget, bool) {
 	email := strings.TrimSpace(e.GetAttributeValue(s.AttrEmail))
 	if email == "" {
@@ -219,15 +225,17 @@ func mapMember(e *ldapv3.Entry, s *models.LDAPGroupSync) (models.DirectoryTarget
 	if _, err := mail.ParseAddress(email); err != nil {
 		return models.DirectoryTarget{}, false
 	}
-	dirID := ""
 	// objectGUID is binary; always read the raw bytes and normalize through
 	// the shared identity helper.
-	if raw := e.GetRawAttributeValue(models.DirectoryIDAttrObjectGUID); len(raw) > 0 {
-		if norm, nerr := models.NormalizeDirectoryID(models.DirectoryIDAttrObjectGUID, raw); nerr == nil {
-			dirID = norm
-		} else {
-			log.Errorf("LDAP sync: could not normalize objectGUID for a member of mapping %d: %s", s.Id, nerr.Error())
-		}
+	raw := e.GetRawAttributeValue(models.DirectoryIDAttrObjectGUID)
+	if len(raw) == 0 {
+		log.Warnf("LDAP sync: skipping a member of mapping %d that has no objectGUID", s.Id)
+		return models.DirectoryTarget{}, false
+	}
+	dirID, nerr := models.NormalizeDirectoryID(models.DirectoryIDAttrObjectGUID, raw)
+	if nerr != nil {
+		log.Errorf("LDAP sync: skipping a member of mapping %d whose objectGUID could not be normalized: %s", s.Id, nerr.Error())
+		return models.DirectoryTarget{}, false
 	}
 	return models.DirectoryTarget{
 		Target: models.Target{
@@ -369,7 +377,7 @@ func syncWith(dir directory, conn *models.LDAPConnection, s *models.LDAPGroupSyn
 		log.Error(rerr)
 	}
 	if read.Skipped > 0 {
-		log.Warnf("LDAP sync for group %d (team %d): %d of %d direct members skipped (empty or invalid %s)", s.GroupId, s.TeamId, read.Skipped, read.Discovered, s.AttrEmail)
+		log.Warnf("LDAP sync for group %d (team %d): %d of %d direct members skipped (empty or invalid %s, or no usable objectGUID)", s.GroupId, s.TeamId, read.Skipped, read.Discovered, s.AttrEmail)
 	}
 	log.Infof("LDAP sync for group %d (team %d): discovered %d, +%d ~%d -%d, skipped %d", s.GroupId, s.TeamId, read.Discovered, rr.Added, rr.Updated, rr.Removed, read.Skipped)
 	return res, nil
