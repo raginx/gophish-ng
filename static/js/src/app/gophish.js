@@ -8,6 +8,17 @@ var pageData = (function () {
 var user = pageData.user
 var csrf_token = pageData.csrf_token
 
+// Charts are drawn on a canvas, which doesn't pick up the CSS font, so the
+// UI font is set for ECharts through a theme. Every echarts.init() call
+// passes "gophish" as its theme.
+if (window.echarts) {
+    echarts.registerTheme("gophish", {
+        textStyle: {
+            fontFamily: "'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif"
+        }
+    })
+}
+
 // flashHtml builds an alert box for the flash helpers below. The message is
 // always treated as plain text and escaped, so callers must not pass HTML.
 function flashHtml(kind, icon, message) {

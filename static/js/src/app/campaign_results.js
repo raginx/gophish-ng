@@ -592,7 +592,7 @@ function timelineChartData(points) {
 }
 
 var renderTimelineChart = function (chartopts) {
-    timelineChart = echarts.init(document.getElementById('timeline_chart'), null, {
+    timelineChart = echarts.init(document.getElementById('timeline_chart'), "gophish", {
         height: 280
     })
     timelineChart.setOption({
@@ -658,7 +658,7 @@ var pieCharts = {}
 
 /* Renders a pie chart using the provided chartopts */
 var renderPieChart = function (chartopts) {
-    var chart = echarts.init(document.getElementById(chartopts['elemId']))
+    var chart = echarts.init(document.getElementById(chartopts['elemId']), "gophish")
     chart.setOption({
         title: [{
             text: chartopts['title'],
@@ -675,8 +675,7 @@ var renderPieChart = function (chartopts) {
             textStyle: {
                 fontSize: 24,
                 fontWeight: 'bold',
-                color: chartopts['colors'][0],
-                fontFamily: 'Helvetica,Arial,sans-serif'
+                color: chartopts['colors'][0]
             }
         }],
         tooltip: {
@@ -1061,7 +1060,7 @@ function load() {
                 if (use_map) {
                     $("#resultsMapContainer").show()
                     echarts.registerMap('world', window.GophishWorldMap)
-                    map = echarts.init(document.getElementById("resultsMap"), null, {
+                    map = echarts.init(document.getElementById("resultsMap"), "gophish", {
                         height: 400
                     })
                     map.setOption({

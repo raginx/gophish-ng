@@ -9,8 +9,10 @@
  * releases
  */
 
-body {
-    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+/* Geist / Geist Mono are self-hosted  */
+:root {
+    --bs-font-sans-serif: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --bs-font-monospace: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 h1, h2, h3, h4, h5, h6,
@@ -19,7 +21,6 @@ h1, h2, h3, h4, h5, h6,
 .modal-title,
 .navbar-brand,
 .form-signin-heading {
-    font-family: 'Manrope', system-ui, sans-serif;
     font-weight: 700;
 }
 

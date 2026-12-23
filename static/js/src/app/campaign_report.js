@@ -221,7 +221,7 @@ function renderTrend(trend) {
     })
 
     $("#trend-section").show()
-    var chart = echarts.init(document.getElementById("trend_chart"))
+    var chart = echarts.init(document.getElementById("trend_chart"), "gophish")
     var series = function (name, key) {
         return {
             name: name,
@@ -300,7 +300,7 @@ function renderTimeline(timeline) {
         return
     }
 
-    var chart = echarts.init(document.getElementById("timeline_chart"))
+    var chart = echarts.init(document.getElementById("timeline_chart"), "gophish")
     var opened = []
     var clicked = []
     var submitted = []

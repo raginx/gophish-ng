@@ -20,14 +20,6 @@
     margin-right: 15px;
 }
 
-.sans {
-    font-family: 'Open Sans', sans-serif !important;
-}
-
-.label {
-    font-family: 'Roboto', sans-serif !important;
-}
-
 .form-signin {
     max-width: 400px;
     padding: 15px;
@@ -52,7 +44,6 @@
 }
 
 .form-signin .form-control {
-    font-family: 'Open Sans', sans-serif;
     position: relative;
     font-size: 16px;
     height: auto;
@@ -94,7 +85,6 @@
 
 footer>p {
     color: #444444;
-    font-family: 'Open Sans', sans-serif;
 }
 
 .header {
@@ -111,15 +101,6 @@ footer>p {
 
 .sidebar a:hover {
     color: #201e1c;
-}
-
-.api_heading {
-    font-family: 'Open Sans', sans-serif;
-    background-color: #201e1c;
-    border-radius: 5px;
-    padding: 10px;
-    color: #E2E2E2;
-    width: 100%;
 }
 
 p {
@@ -394,7 +375,7 @@ p {
 }
 
 .gophish-editor {
-    font-family: 'Courier New', Monospace !important;
+    font-family: var(--bs-font-monospace) !important;
     font-size: small !important;
 }
 
@@ -636,11 +617,6 @@ table.dataTable {
     padding: 8px 12px !important;
 }
 
-.highcharts-title {
-    font-family: "Source Sans Pro", Helvetica, Arial, sans-serif;
-    font-size: 16px !important;
-}
-
 td.color-success {
     font-weight: bold;
     color: #f05b4f;
@@ -706,7 +682,7 @@ td.color-reported {
 
 .ck-template-var-panel-item strong {
     display: block;
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-family: var(--bs-font-monospace);
     font-size: 13px;
 }
 

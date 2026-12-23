@@ -145,8 +145,34 @@ async function buildWorldMap() {
   );
 }
 
+// Self-hosted web fonts
+const fontPackages = [
+  { pkg: "@fontsource-variable/geist", license: "Geist-OFL.txt" },
+  { pkg: "@fontsource-variable/geist-mono", license: "GeistMono-OFL.txt" },
+];
+
+function buildFonts() {
+  const outDir = path.join(cssDistDir, "fonts");
+  fs.mkdirSync(outDir, { recursive: true });
+  return fontPackages
+    .map(({ pkg, license }) => {
+      const pkgDir = path.join("node_modules", ...pkg.split("/"));
+      // The OFL requires the license to accompany the font files.
+      fs.copyFileSync(path.join(pkgDir, "LICENSE"), path.join(outDir, license));
+      const css = fs.readFileSync(path.join(pkgDir, "wght.css"), "utf8");
+      return css.replace(/url\(\.\/files\/([^)]+)\)/g, (_match, file) => {
+        fs.copyFileSync(path.join(pkgDir, "files", file), path.join(outDir, file));
+        // Relative to static/css/dist/gophish.css
+        return `url(fonts/${file})`;
+      });
+    })
+    .join("\n");
+}
+
 async function buildCSS() {
-  const combined = cssFiles.map((f) => fs.readFileSync(resolveCssFile(f), "utf8")).join("\n");
+  const combined = [buildFonts()]
+    .concat(cssFiles.map((f) => fs.readFileSync(resolveCssFile(f), "utf8")))
+    .join("\n");
   const result = await esbuild.transform(combined, {
     loader: "css",
     minify: true,

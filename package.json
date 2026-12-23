@@ -19,6 +19,8 @@
     "world-map-geojson": "^1.0.2"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "bootstrap": "^5.3.9",
     "bowser": "^2.15.1",
     "ckeditor5": "^49.3.1",

@@ -104,7 +104,7 @@ var pieCharts = {}
 
 /* Renders a pie chart using the provided chartopts */
 function renderPieChart(chartopts) {
-    var chart = echarts.init(document.getElementById(chartopts['elemId']))
+    var chart = echarts.init(document.getElementById(chartopts['elemId']), "gophish")
     chart.setOption({
         title: [{
             text: chartopts['title'],
@@ -121,8 +121,7 @@ function renderPieChart(chartopts) {
             textStyle: {
                 fontSize: 16,
                 fontWeight: 'bold',
-                color: chartopts['colors'][0],
-                fontFamily: 'Helvetica,Arial,sans-serif'
+                color: chartopts['colors'][0]
             }
         }],
         tooltip: {
@@ -223,7 +222,7 @@ function generateTimelineChart(campaigns) {
     overview_data.sort(function (a, b) {
         return a.x - b.x
     })
-    overviewChart = echarts.init(document.getElementById('overview_chart'))
+    overviewChart = echarts.init(document.getElementById('overview_chart'), "gophish")
     overviewChart.setOption({
         title: {
             text: 'Phishing Success Overview'
