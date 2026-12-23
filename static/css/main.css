@@ -785,3 +785,10 @@ div.dt-container .dt-layout-start {
     gap: 0.75rem;
     flex-wrap: wrap;
 }
+/* Read-only LDAP members table in the group modal. It is a plain table, not
+   a DataTable, so it does not get the clipping the modal's DataTables use;
+   with the modal's fixed table layout a long address would otherwise run
+   into the Position column. */
+#ldapMembersTable td {
+    overflow-wrap: anywhere;
+}
