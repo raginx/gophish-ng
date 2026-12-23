@@ -1183,30 +1183,88 @@ func (s *ModelsSuite) TestSyncSplitsTargetSharedWithManualGroup(c *check.C) {
 	newID := s.identityTargetID(c, conn.Id, "guid-s")
 	c.Assert(newID != oldID, check.Equals, true)
 
-	// Both groups managed through this connection moved to the new row.
-	for _, gid := range []int64{g1.Id, g2.Id} {
-		ts, err := GetTargets(gid)
-		c.Assert(err, check.Equals, nil)
+	// only returns the single member of a group.
+	only := func(gid int64) Target {
+		ts, gerr := GetTargets(gid)
+		c.Assert(gerr, check.Equals, nil)
 		c.Assert(len(ts), check.Equals, 1)
-		c.Assert(ts[0].Id, check.Equals, newID)
-		c.Assert(ts[0].Email, check.Equals, "sam.roe@example.com")
-		c.Assert(ts[0].FirstName, check.Equals, "Samuel")
+		return ts[0]
 	}
 
-	// The manual group keeps the old row with its old values.
-	ts, err := GetTargets(manual.Id)
-	c.Assert(err, check.Equals, nil)
-	c.Assert(len(ts), check.Equals, 1)
-	c.Assert(ts[0].Id, check.Equals, oldID)
-	c.Assert(ts[0].Email, check.Equals, "sam@example.com")
-	c.Assert(ts[0].FirstName, check.Equals, "Sam")
-	c.Assert(ts[0].Position, check.Equals, "Clerk")
+	// The reconciled group moved to the new row.
+	m1 := only(g1.Id)
+	c.Assert(m1.Id, check.Equals, newID)
+	c.Assert(m1.Email, check.Equals, "sam.roe@example.com")
+	c.Assert(m1.FirstName, check.Equals, "Samuel")
 
-	// The next sync finds nothing shared and updates in place.
+	// A reconcile only writes its own group's membership: the second managed
+	// group and the manual group still hold the old row, with its old values.
+	for _, gid := range []int64{g2.Id, manual.Id} {
+		m := only(gid)
+		c.Assert(m.Id, check.Equals, oldID)
+		c.Assert(m.Email, check.Equals, "sam@example.com")
+		c.Assert(m.FirstName, check.Equals, "Sam")
+		c.Assert(m.Position, check.Equals, "Clerk")
+	}
+
+	// The second managed group picks up the new row on its own reconcile,
+	// without a second split.
+	r, err = ReconcileGroupTargetsWithIdentity(g2.Id, ldapTeamID, conn.Id, []DirectoryTarget{changed})
+	c.Assert(err, check.Equals, nil)
+	c.Assert(r.Added, check.Equals, 1)
+	c.Assert(r.Removed, check.Equals, 1)
+	c.Assert(only(g2.Id).Id, check.Equals, newID)
+	c.Assert(s.identityTargetID(c, conn.Id, "guid-s"), check.Equals, newID)
+
+	// The manual group is still untouched.
+	mm := only(manual.Id)
+	c.Assert(mm.Id, check.Equals, oldID)
+	c.Assert(mm.Email, check.Equals, "sam@example.com")
+
+	// A further sync finds nothing shared and updates in place.
 	r, err = ReconcileGroupTargetsWithIdentity(g1.Id, ldapTeamID, conn.Id, []DirectoryTarget{changed})
 	c.Assert(err, check.Equals, nil)
 	c.Assert(r.Updated, check.Equals, 1)
+	c.Assert(r.Added, check.Equals, 0)
+	c.Assert(r.Removed, check.Equals, 0)
 	c.Assert(s.identityTargetID(c, conn.Id, "guid-s"), check.Equals, newID)
+}
+
+// Deleting a mapping leaves its group behind as a manual group that still
+// holds identity-bound rows. A sync of another group on the same connection
+// must not change that group's targets.
+func (s *ModelsSuite) TestSyncDoesNotChangeGroupWhoseMappingWasDeleted(c *check.C) {
+	conn := s.newADConnection()
+	c.Assert(PostLDAPConnection(conn), check.Equals, nil)
+	g1 := &Group{Name: "Unmap One", UserId: 1}
+	c.Assert(PostLDAPManagedGroup(g1, adSync(conn.Id)), check.Equals, nil)
+	g2 := &Group{Name: "Unmap Two", UserId: 1}
+	c.Assert(PostLDAPManagedGroup(g2, adSync(conn.Id)), check.Equals, nil)
+
+	member := dt("guid-u", "uma@example.com", "Uma", "Diaz", "Clerk")
+	for _, gid := range []int64{g1.Id, g2.Id} {
+		_, err := ReconcileGroupTargetsWithIdentity(gid, ldapTeamID, conn.Id, []DirectoryTarget{member})
+		c.Assert(err, check.Equals, nil)
+	}
+	oldID := s.identityTargetID(c, conn.Id, "guid-u")
+
+	mapping, err := GetLDAPGroupSyncByGroup(g2.Id, ldapTeamID)
+	c.Assert(err, check.Equals, nil)
+	c.Assert(DeleteLDAPGroupSync(mapping.Id, ldapTeamID), check.Equals, nil)
+
+	_, err = ReconcileGroupTargetsWithIdentity(g1.Id, ldapTeamID, conn.Id, []DirectoryTarget{
+		dt("guid-u", "uma.diaz@example.com", "Uma", "Diaz", "Lead"),
+	})
+	c.Assert(err, check.Equals, nil)
+
+	kept, ok := s.memberByEmail(c, g2.Id, "uma@example.com")
+	c.Assert(ok, check.Equals, true)
+	c.Assert(kept.Id, check.Equals, oldID)
+	c.Assert(kept.Position, check.Equals, "Clerk")
+
+	moved, ok := s.memberByEmail(c, g1.Id, "uma.diaz@example.com")
+	c.Assert(ok, check.Equals, true)
+	c.Assert(moved.Id != oldID, check.Equals, true)
 }
 
 // A shared row is also split when the object re-enters a group it had left.

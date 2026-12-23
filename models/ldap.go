@@ -971,28 +971,43 @@ func createIsolatedTarget(tx *gorm.DB, r BaseRecipient, gid int64) (int64, error
 // connection id as its single argument.
 const managedByConnection = "EXISTS (SELECT 1 FROM ldap_group_sync WHERE ldap_group_sync.group_id = group_targets.group_id AND ldap_group_sync.connection_id = ?)"
 
-// targetSharedOutsideConnection reports whether a target row is a member of
-// any group that is not LDAP-managed through the given connection: a manual
-// group, or a group managed through a different connection, in any team.
+// targetsSharedOutsideConnection returns the ids of the connection's
+// identity-bound target rows that are also members of a group not
+// LDAP-managed through that connection: a manual group, or a group managed
+// through a different connection, in any team.
 //
-// insertTargetIntoGroup no longer reuses identity-bound rows, so this is only
-// true for rows that were shared before that rule existed.
-func targetSharedOutsideConnection(tx *gorm.DB, targetID, connectionID int64) (bool, error) {
-	var n int64
+// insertTargetIntoGroup does not reuse identity-bound rows, but such a row
+// still ends up in a non-managed group when a mapping is deleted (its group
+// stays, as a manual group, with the rows it had) and in data written before
+// that rule existed. It is one query per reconcile, not one per member.
+func targetsSharedOutsideConnection(tx *gorm.DB, connectionID int64) (map[int64]bool, error) {
+	var ids []int64
 	err := tx.Model(&GroupTarget{}).
-		Where("target_id = ?", targetID).
+		Distinct().
+		Joins("JOIN ldap_target_identity ON ldap_target_identity.target_id = group_targets.target_id AND ldap_target_identity.connection_id = ?", connectionID).
 		Where("NOT "+managedByConnection, connectionID).
-		Count(&n).Error
-	return n > 0, err
+		Pluck("group_targets.target_id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	shared := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		shared[id] = true
+	}
+	return shared, nil
 }
 
 // splitSharedIdentityTarget gives a directory object its own target row when
 // the row it is bound to is also used outside its connection. It creates a
-// new target with the directory's current attributes, rebinds the identity to
-// it, and moves the memberships of this connection's managed groups to the
-// new row. The old row is left untouched, so the other groups keep the
-// values they had. It returns the new target id.
-func splitSharedIdentityTarget(tx *gorm.DB, connectionID int64, directoryID string, oldID int64, r BaseRecipient) (int64, error) {
+// new target with the directory's current attributes and rebinds the
+// identity to it. The old row is left untouched, so the groups that use it
+// keep the values they had. It returns the new target id.
+//
+// It does not touch any membership. The caller swaps the row in the group
+// being reconciled; other groups managed through the same connection pick up
+// the new row on their own next reconcile, so one group's sync never writes
+// another group's membership.
+func splitSharedIdentityTarget(tx *gorm.DB, connectionID int64, directoryID string, r BaseRecipient) (int64, error) {
 	if _, err := mail.ParseAddress(r.Email); err != nil {
 		return 0, err
 	}
@@ -1006,13 +1021,6 @@ func splitSharedIdentityTarget(tx *gorm.DB, connectionID int64, directoryID stri
 			"target_id":     t.Id,
 			"modified_date": time.Now().UTC(),
 		}).Error
-	if err != nil {
-		return 0, err
-	}
-	err = tx.Model(&GroupTarget{}).
-		Where("target_id = ?", oldID).
-		Where(managedByConnection, connectionID).
-		Update("target_id", t.Id).Error
 	if err != nil {
 		return 0, err
 	}
@@ -1073,40 +1081,46 @@ func ReconcileGroupTargetsWithIdentity(groupID, teamID, connectionID int64, desi
 		// Resolve each identity-keyed desired entry to a concrete target id,
 		// and track which target ids should remain members this run.
 		keep := make(map[int64]bool)
-		// Target ids whose membership in this group was moved to a new row
-		// by splitSharedIdentityTarget; they are neither kept nor removed.
+		// Target ids whose membership in this group was swapped for a new
+		// row after a split; they are neither kept nor counted as removed.
 		moved := make(map[int64]bool)
+
+		shared, serr := targetsSharedOutsideConnection(tx, connectionID)
+		if serr != nil {
+			return serr
+		}
 
 		for dirID, d := range identityDesired {
 			targetID, bound, gerr := getIdentityTarget(tx, connectionID, dirID)
 			if gerr != nil {
 				return gerr
 			}
+			if bound && shared[targetID] {
+				// The row is also used by a group this connection does not
+				// manage. Updating it in place would change that group's
+				// target, so move this object to its own row.
+				newID, nerr := splitSharedIdentityTarget(tx, connectionID, dirID, d.BaseRecipient)
+				if nerr != nil {
+					return nerr
+				}
+				if _, isMember := existingByID[targetID]; isMember {
+					// Swap this group's membership from the old row to
+					// the new one.
+					if derr := tx.Where("group_id=? and target_id=?", g.Id, targetID).Delete(&GroupTarget{}).Error; derr != nil {
+						return derr
+					}
+					moved[targetID] = true
+					res.Updated++
+				} else {
+					res.Added++
+				}
+				if cerr := tx.Create(&GroupTarget{GroupId: g.Id, TargetId: newID}).Error; cerr != nil {
+					return cerr
+				}
+				keep[newID] = true
+				continue
+			}
 			if bound {
-				shared, serr := targetSharedOutsideConnection(tx, targetID, connectionID)
-				if serr != nil {
-					return serr
-				}
-				if shared {
-					// The row is also used by a group this connection does
-					// not manage. Updating it in place would change that
-					// group's target, so move this object to its own row.
-					newID, nerr := splitSharedIdentityTarget(tx, connectionID, dirID, targetID, d.BaseRecipient)
-					if nerr != nil {
-						return nerr
-					}
-					if _, isMember := existingByID[targetID]; isMember {
-						moved[targetID] = true
-						res.Updated++
-					} else {
-						if cerr := tx.Create(&GroupTarget{GroupId: g.Id, TargetId: newID}).Error; cerr != nil {
-							return cerr
-						}
-						res.Added++
-					}
-					keep[newID] = true
-					continue
-				}
 				// Known directory object: update its attributes in place.
 				if uerr := updateTargetRecipient(tx, targetID, d.BaseRecipient); uerr != nil {
 					return uerr
