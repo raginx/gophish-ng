@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/raginx/gophish-ng/config"
@@ -263,8 +264,9 @@ func TestPasswordResetRequired(t *testing.T) {
 
 func TestApplySecurityHeaders(t *testing.T) {
 	expected := map[string]string{
-		"Content-Security-Policy": "frame-ancestors 'none';",
-		"X-Frame-Options":         "DENY",
+		"X-Frame-Options":        "DENY",
+		"X-Content-Type-Options": "nosniff",
+		"Referrer-Policy":        "same-origin",
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	response := httptest.NewRecorder()
@@ -273,6 +275,27 @@ func TestApplySecurityHeaders(t *testing.T) {
 		got := response.Header().Get(header)
 		if got != value {
 			t.Fatalf("incorrect security header received for %s: expected %s got %s", header, value, got)
+		}
+	}
+
+	// The CSP directives that actually stop XSS must be present verbatim;
+	// anything that re-allows inline or eval'd script defeats the policy.
+	csp := response.Header().Get("Content-Security-Policy")
+	directives := map[string]string{}
+	for _, d := range strings.Split(csp, ";") {
+		fields := strings.Fields(d)
+		if len(fields) > 0 {
+			directives[fields[0]] = strings.Join(fields[1:], " ")
+		}
+	}
+	for name, value := range map[string]string{
+		"script-src":      "'self'",
+		"object-src":      "'none'",
+		"base-uri":        "'self'",
+		"frame-ancestors": "'none'",
+	} {
+		if directives[name] != value {
+			t.Fatalf("unexpected CSP directive %s: expected %q got %q (policy: %s)", name, value, directives[name], csp)
 		}
 	}
 }

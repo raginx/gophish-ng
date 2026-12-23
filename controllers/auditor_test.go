@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -46,6 +47,38 @@ func fetchPage(t *testing.T, ctx *testContext, cookie, path string) string {
 		t.Fatalf("error reading %s body: %v", path, err)
 	}
 	return string(body)
+}
+
+// renderedPageData is the subset of the #page-data JSON block (base.html) the
+// tests inspect.
+type renderedPageData struct {
+	User struct {
+		Username      string `json:"username"`
+		ModifyObjects bool   `json:"modify_objects"`
+	} `json:"user"`
+	CSRFToken string `json:"csrf_token"`
+}
+
+// pageData extracts and decodes the #page-data JSON block from a rendered
+// admin page. It fails the test if the block is missing or not valid JSON,
+// since gophish.js would then fail to start on that page.
+func pageData(t *testing.T, body string) renderedPageData {
+	t.Helper()
+	const open = `<script type="application/json" id="page-data">`
+	start := strings.Index(body, open)
+	if start == -1 {
+		t.Fatal("page-data block missing from the rendered page")
+	}
+	rest := body[start+len(open):]
+	end := strings.Index(rest, "</script>")
+	if end == -1 {
+		t.Fatal("page-data block is not terminated")
+	}
+	var data renderedPageData
+	if err := json.Unmarshal([]byte(rest[:end]), &data); err != nil {
+		t.Fatalf("page-data block is not valid JSON: %v\n%s", err, rest[:end])
+	}
+	return data
 }
 
 // TestAuditorUIRendering confirms the rendered admin pages actually omit the
@@ -113,15 +146,10 @@ func TestAuditorUIRendering(t *testing.T) {
 
 	// The permission flag itself must reach the client-side user object,
 	// since the per-row action buttons are gated in JS off of it.
-	dashboardAuditor := fetchPage(t, ctx, auditorCookie, "/")
-	if !strings.Contains(dashboardAuditor, "modify_objects") {
-		t.Error("modify_objects flag missing from the rendered page")
-	}
-	if !strings.Contains(strings.Join(strings.Fields(dashboardAuditor), " "), "modify_objects : false") {
+	if pageData(t, fetchPage(t, ctx, auditorCookie, "/")).User.ModifyObjects {
 		t.Error("auditor page did not render modify_objects as false")
 	}
-	dashboardUser := fetchPage(t, ctx, userCookie, "/")
-	if !strings.Contains(strings.Join(strings.Fields(dashboardUser), " "), "modify_objects : true") {
+	if !pageData(t, fetchPage(t, ctx, userCookie, "/")).User.ModifyObjects {
 		t.Error("regular user page did not render modify_objects as true")
 	}
 }
